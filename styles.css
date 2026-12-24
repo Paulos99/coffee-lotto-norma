@@ -4,8 +4,8 @@
   --ink:#231411; --cocoa:#6B5147; --cocoa-2:#93796D;
   --cherry:#7B0F28; --cherry-hi:#911532; --cherry-lo:#610B1F; --blush:#F6EAEB; --blush-line:#E3CDD0;
   --caramel:#A87E2E; --caramel-soft:#E3CCA0;
-  --display:"Cormorant Garamond","Playfair Display",Georgia,"Times New Roman",serif;
-  --ui:"Manrope","Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+  --display:"Playfair Display",Georgia,"Times New Roman",serif;
+  --ui:"Onest","Manrope","Segoe UI",system-ui,-apple-system,sans-serif;
   --shadow:0 10px 30px rgba(48,26,16,.06), 0 1px 2px rgba(48,26,16,.04);
   --shadow-lg:0 24px 60px rgba(48,26,16,.16), 0 2px 6px rgba(48,26,16,.06);
   --ease:cubic-bezier(.16,1,.3,1);
