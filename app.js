@@ -306,7 +306,7 @@
   }
 
   // ─── Разметка ─────────────────────────────────────────────
-  const BEAN = '<svg class="bean" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg%I" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBE7A0"/><stop offset=".3" stop-color="#F0C454"/><stop offset=".62" stop-color="#D9A02C"/><stop offset="1" stop-color="#A8731A"/></linearGradient><linearGradient id="bs%I" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8BE55"/><stop offset="1" stop-color="#7A5310"/></linearGradient></defs><g transform="rotate(28 32 32)"><ellipse cx="32" cy="32" rx="17" ry="24" fill="url(#bg%I)" stroke="url(#bs%I)" stroke-width="1.3"/><path d="M32.6 9.5 C25.6 20.5 39.6 30.5 32.6 41.5 C27.6 48.5 30.6 52.5 32.6 55.5" fill="none" stroke="#FFEFB8" stroke-width="1.4" stroke-linecap="round" opacity=".75"/><path d="M32 9 C25 20 39 30 32 41 C27 48 30 52 32 55" fill="none" stroke="#7A1729" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="25.5" cy="19" rx="2.8" ry="6" fill="#FFFBEA" opacity=".55" transform="rotate(20 25.5 19)"/></g></svg>';
+  const BEAN = '<svg class="bean" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg%I" x1="0.05" y1="0" x2="0.95" y2="1"><stop offset="0" stop-color="#F7E3A3"/><stop offset=".22" stop-color="#FFF8DC"/><stop offset=".48" stop-color="#DFB962"/><stop offset=".74" stop-color="#B88B35"/><stop offset=".92" stop-color="#E8C97A"/><stop offset="1" stop-color="#C99D44"/></linearGradient><linearGradient id="rg%I" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3DC9A"/><stop offset=".5" stop-color="#B8903F"/><stop offset="1" stop-color="#E6C97E"/></linearGradient></defs><circle cx="32" cy="32" r="30.2" fill="none" stroke="url(#rg%I)" stroke-width=".9" opacity=".85"/><circle cx="32" cy="32" r="27.6" fill="none" stroke="#E8C676" stroke-width=".45" opacity=".45"/><g transform="rotate(28 32 32)"><path d="M32 7.5 C40.6 7.5 46.4 15.6 46.4 32 C46.4 48.4 40.6 56.5 32 56.5 C23.4 56.5 17.6 48.4 17.6 32 C17.6 15.6 23.4 7.5 32 7.5 Z" fill="url(#bg%I)" stroke="#A37F33" stroke-width=".7"/><path d="M32.9 9.2 C26.2 20 39.6 30 32.9 41 C28.2 47.8 31.2 52.2 32.9 54.8" fill="none" stroke="#FFF6D1" stroke-width=".9" stroke-linecap="round" opacity=".85"/><path d="M32 8.6 C25.2 19.6 38.8 29.8 32 40.8 C27.3 47.6 30.3 52 32 54.8" fill="none" stroke="#3B0812" stroke-width="2.1" stroke-linecap="round"/><path d="M25.2 15.5 C23.4 19.5 23.2 24.5 24 28.5" fill="none" stroke="#FFFBEA" stroke-width="1.3" stroke-linecap="round" opacity=".6"/></g></svg>';
 
   function buildCards() {
     const cats = enCats();
@@ -764,7 +764,7 @@
     const nx = document.getElementById("btnNext"), all = document.getElementById("btnAll");
     if (nx && all && all.parentElement === nx.parentElement && all.compareDocumentPosition(nx) & Node.DOCUMENT_POSITION_FOLLOWING) nx.parentElement.insertBefore(nx, all);
     const orn = document.querySelector(".bg-ornament"); if (orn) orn.remove();
-    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = "#FBF3E7";
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = "#FAF6F0";
   }
   function setView(v) {
     VIEW = v === "board" ? "board" : "cards";
