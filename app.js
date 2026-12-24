@@ -306,7 +306,7 @@
   }
 
   // ─── Разметка ─────────────────────────────────────────────
-  const BEAN = '<svg class="bean" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg%I" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F1D79F"/><stop offset=".55" stop-color="#D6AE68"/><stop offset="1" stop-color="#9C7438"/></linearGradient></defs><g transform="rotate(28 32 32)"><ellipse cx="32" cy="32" rx="17" ry="24" fill="url(#bg%I)" stroke="#6b4a22" stroke-width="1"/><path d="M32 9 C25 20 39 30 32 41 C27 48 30 52 32 55" fill="none" stroke="#5a1a25" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="26" cy="20" rx="3" ry="6" fill="#fff" opacity=".28" transform="rotate(20 26 20)"/></g></svg>';
+  const BEAN = '<svg class="bean" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg%I" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F1D79F"/><stop offset=".55" stop-color="#D6AE68"/><stop offset="1" stop-color="#9C7438"/></linearGradient></defs><g transform="rotate(28 32 32)"><ellipse cx="32" cy="32" rx="17" ry="24" fill="url(#bg%I)" stroke="#6b4a22" stroke-width="1"/><path d="M32 9 C25 20 39 30 32 41 C27 48 30 52 32 55" fill="none" stroke="#8E1C31" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="26" cy="20" rx="3" ry="6" fill="#fff" opacity=".28" transform="rotate(20 26 20)"/></g></svg>';
 
   function buildCards() {
     const cats = enCats();
@@ -465,7 +465,7 @@
     if (sig === boardSig) return;
     boardSig = sig; buildCards(); buildBoard();
   }
-  function renderAll() { syncBoard(); buildMedallions(); renderHeader(); renderCards(); renderBoard(); renderRounds(); renderSound(); renderRules(); $("toggleHistory").checked = S.history; }
+  function renderAll() { syncBoard(); updateViewLabel(); buildMedallions(); renderHeader(); renderCards(); renderBoard(); renderRounds(); renderSound(); renderRules(); $("toggleHistory").checked = S.history; }
 
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
@@ -746,6 +746,45 @@
   }
 
   // ─── События ──────────────────────────────────────────────
+  // ─── Два экрана: карточки раунда / поле ───
+  let VIEW = "cards";
+  function ensureViewUi() {
+    const top = document.querySelector("header.top");
+    if (!document.getElementById("viewSwitch") && top) {
+      const sw = document.createElement("div");
+      sw.className = "view-switch"; sw.id = "viewSwitch"; sw.setAttribute("role", "tablist");
+      sw.innerHTML = '<span class="vs-thumb" aria-hidden="true"></span><button class="vs-btn active" role="tab" id="viewBtnCards" data-view="cards" aria-selected="true">Карточки раунда</button><button class="vs-btn" role="tab" id="viewBtnBoard" data-view="board" aria-selected="false">Поле <span id="viewBoardRange">01–30</span></button>';
+      const ctl = top.querySelector(".controls");
+      if (ctl) top.insertBefore(sw, ctl); else top.appendChild(sw);
+    }
+    const reveal = document.querySelector(".reveal"), banner = document.getElementById("roundBanner");
+    if (reveal) { reveal.classList.add("view-cards"); if (banner && banner.parentElement !== reveal) reveal.insertBefore(banner, reveal.firstChild); }
+    const board = document.querySelector(".board");
+    if (board) board.classList.add("view-board");
+    const lots = document.getElementById("btnLots"); if (lots) { const sp = lots.querySelector("span"); if (sp) sp.textContent = "Настроить"; }
+    [["btnPrev", "←"], ["btnNextRound", "→"]].forEach(([id, t]) => { const b = document.getElementById(id); if (b && b.textContent.trim() !== t) b.innerHTML = "<span>" + t + "</span>"; });
+    const nx = document.getElementById("btnNext"), all = document.getElementById("btnAll");
+    if (nx && all && all.parentElement === nx.parentElement && all.compareDocumentPosition(nx) & Node.DOCUMENT_POSITION_FOLLOWING) nx.parentElement.insertBefore(nx, all);
+    const orn = document.querySelector(".bg-ornament"); if (orn) orn.remove();
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = "#FAF6F0";
+  }
+  function setView(v) {
+    VIEW = v === "board" ? "board" : "cards";
+    const reveal = document.querySelector(".reveal"), board = document.querySelector(".board");
+    if (reveal) reveal.hidden = VIEW !== "cards";
+    if (board) board.hidden = VIEW !== "board";
+    const sw = document.getElementById("viewSwitch");
+    if (sw) {
+      sw.dataset.view = VIEW;
+      sw.querySelectorAll(".vs-btn").forEach(b => { const on = b.dataset.view === VIEW; b.classList.toggle("active", on); b.setAttribute("aria-selected", String(on)); });
+    }
+  }
+  function updateViewLabel() {
+    const el = document.getElementById("viewBoardRange"); if (!el) return;
+    const total = enCats().reduce((n, c) => n + c.items.length, 0);
+    el.textContent = "01–" + pad(total);
+  }
+
   function bind() {
     $("btnNext").addEventListener("click", revealNext);
     $("btnAll").addEventListener("click", revealAll);
@@ -783,6 +822,9 @@
     document.addEventListener("fullscreenchange", () => $("btnFull").classList.toggle("fs", !!document.fullscreenElement));
     $("timerToggle").addEventListener("click", toggleTimer);
     $("timerReset").addEventListener("click", resetTimer);
+    const sw = document.getElementById("viewSwitch");
+    if (sw) sw.querySelectorAll(".vs-btn").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
+    setView("cards");
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && modalOpen()) { closeModals(); return; }
@@ -800,6 +842,7 @@
       if (e.key === "a" || e.key === "A" || e.key === "ф" || e.key === "Ф") { revealAll(); return; }
       if (e.key === "t" || e.key === "T" || e.key === "е" || e.key === "Е") { toggleTimer(); return; }
       if (e.key === "f" || e.key === "F") { toggleFullscreen(); return; }
+      if (e.key === "b" || e.key === "B" || e.key === "и" || e.key === "И") { setView(VIEW === "cards" ? "board" : "cards"); return; }
     });
   }
   function toggleFullscreen() {
@@ -808,5 +851,6 @@
   }
 
   upgradeLegacyPage();
+  ensureViewUi();
   buildCards(); buildBoard(); bind(); renderAll();
 })();
