@@ -306,7 +306,7 @@
   }
 
   // ─── Разметка ─────────────────────────────────────────────
-  const BEAN = '<svg class="bean" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg%I" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F1D79F"/><stop offset=".55" stop-color="#D6AE68"/><stop offset="1" stop-color="#9C7438"/></linearGradient></defs><g transform="rotate(28 32 32)"><ellipse cx="32" cy="32" rx="17" ry="24" fill="url(#bg%I)" stroke="#6b4a22" stroke-width="1"/><path d="M32 9 C25 20 39 30 32 41 C27 48 30 52 32 55" fill="none" stroke="#8E1C31" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="26" cy="20" rx="3" ry="6" fill="#fff" opacity=".28" transform="rotate(20 26 20)"/></g></svg>';
+  const BEAN = '<svg class="bean" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg%I" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBE7A0"/><stop offset=".3" stop-color="#F0C454"/><stop offset=".62" stop-color="#D9A02C"/><stop offset="1" stop-color="#A8731A"/></linearGradient><linearGradient id="bs%I" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8BE55"/><stop offset="1" stop-color="#7A5310"/></linearGradient></defs><g transform="rotate(28 32 32)"><ellipse cx="32" cy="32" rx="17" ry="24" fill="url(#bg%I)" stroke="url(#bs%I)" stroke-width="1.3"/><path d="M32.6 9.5 C25.6 20.5 39.6 30.5 32.6 41.5 C27.6 48.5 30.6 52.5 32.6 55.5" fill="none" stroke="#FFEFB8" stroke-width="1.4" stroke-linecap="round" opacity=".75"/><path d="M32 9 C25 20 39 30 32 41 C27 48 30 52 32 55" fill="none" stroke="#7A1729" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="25.5" cy="19" rx="2.8" ry="6" fill="#FFFBEA" opacity=".55" transform="rotate(20 25.5 19)"/></g></svg>';
 
   function buildCards() {
     const cats = enCats();
