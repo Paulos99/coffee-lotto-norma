@@ -104,6 +104,80 @@
     return s;
   }
 
+  // Совместимость со страницей прошлой версии (если браузер взял старый index.html из кэша)
+  function upgradeMarkup(id) {
+    const mk = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+    if (id === "roundTotal") {
+      const rt = document.querySelector(".rp-total"); if (rt) { rt.id = "roundTotal"; return rt; }
+      const rn = document.getElementById("roundNum"); if (!rn) return null;
+      const el = mk('<span id="roundTotal"></span>'); rn.after(el); return el;
+    }
+    if (["cntVal","cntMinus","cntPlus","quickPicks","playSummary"].includes(id)) {
+      const wrap = document.querySelector("#lotsModal .lots-table-wrap"); if (!wrap) return null;
+      const bar = mk('<div class="count-bar">' +
+      '<div class="count-label"><div class="count-title">Количество раундов (лотов)</div><div class="count-sub">От 1 до 12 · каждый раунд — одно кофейное зерно</div></div>' +
+      '<div class="stepper"><button class="step-btn" id="cntMinus" aria-label="Меньше раундов">−</button><output class="step-val" id="cntVal">6</output><button class="step-btn" id="cntPlus" aria-label="Больше раундов">+</button></div>' +
+      '<div class="quick-picks" id="quickPicks"><span class="qp-label">Быстрый выбор</span><button class="qp" data-n="4">4</button><button class="qp" data-n="6">6</button><button class="qp" data-n="8">8</button><button class="qp" data-n="10">10</button></div>' +
+      '<div class="play-summary" id="playSummary">В игре: 6 раундов</div></div>');
+      wrap.before(bar); return document.getElementById(id);
+    }
+    if (["rulesSub","rulesIntro","rulesEnd"].includes(id)) {
+      const m = document.getElementById("rulesModal"); if (!m) return null;
+      if (id === "rulesSub") { const h = m.querySelector(".modal-head p"); const el = mk('<p class="private-note" id="rulesSub"></p>'); if (h) h.replaceWith(el); else m.querySelector(".modal-head").appendChild(el); return el; }
+      if (id === "rulesIntro") { const p = m.querySelector(".rules-body p"); const el = mk('<p id="rulesIntro"></p>'); if (p) p.replaceWith(el); else m.appendChild(el); return el; }
+      const blocks = m.querySelectorAll(".rules-body .rule-block"); const last = blocks[blocks.length - 1];
+      const ex = last && [...last.querySelectorAll("p")].find(p => p.textContent.trim().startsWith("После"));
+      if (ex) { ex.id = "rulesEnd"; return ex; }
+      const el = mk('<p id="rulesEnd"></p>'); (last || m.querySelector(".rules-body")).appendChild(el); return el;
+    }
+    return null;
+  }
+  // Страница прошлой версии: дописываем недостающие заголовки колонок и стили новых элементов
+  function upgradeLegacyPage() {
+    const head = document.querySelector("#lotsModal .lots-table thead tr");
+    if (head && head.children.length < 9) head.innerHTML = "<th>Лот</th><th>В игре</th><th>Название / заметка</th><th>Континент</th><th>Страна</th><th>Обработка</th><th>Высота</th><th>Разновидность</th><th>Усложнение раунда</th>";
+    const probe = document.createElement("div"); probe.className = "count-bar"; probe.style.display = "none"; document.body.appendChild(probe);
+    const styled = getComputedStyle(probe).display === "flex" || getComputedStyle(probe).borderTopWidth !== "0px";
+    probe.remove();
+    if (styled || document.getElementById("legacyCompatCss")) return;
+    const css = document.createElement("style"); css.id = "legacyCompatCss";
+    css.textContent = [
+      ".count-bar{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px 26px;margin:4px 0 14px;padding:12px 18px;border-radius:14px;background:linear-gradient(135deg,rgba(107,31,46,.55),rgba(58,32,24,.6));border:1px solid rgba(214,174,104,.28)}",
+      ".count-title{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:700;color:#f0d9a8}",
+      ".count-sub{font-size:12px;color:#cdb79e}",
+      ".stepper{display:flex;align-items:center;gap:8px}",
+      ".step-btn{width:36px;height:36px;border-radius:50%;border:1px solid #b08d57;background:#3a261e;color:#f0d9a8;font-size:22px;line-height:1;cursor:pointer}",
+      ".step-btn:disabled{opacity:.35;cursor:default}",
+      ".step-val{min-width:44px;text-align:center;font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:700;color:#f6ead6}",
+      ".quick-picks{display:flex;align-items:center;gap:6px}",
+      ".qp-label{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#cdb79e;margin-right:4px}",
+      ".qp{min-width:34px;height:32px;border-radius:9px;border:1px solid rgba(214,174,104,.45);background:rgba(58,38,30,.7);color:#f6ead6;font-weight:700;cursor:pointer}",
+      ".qp.active{background:#f0d9a8;color:#3a2016;border-color:#f0d9a8}",
+      ".play-summary{grid-column:1/-1;font-size:13px;font-weight:700;color:#f0d9a8}",
+      ".ingame{position:relative;display:inline-flex;align-items:center;gap:7px;cursor:pointer;user-select:none;font-size:11.5px;font-weight:700;color:#e8d6bf}",
+      ".ingame input{position:absolute;opacity:0;pointer-events:none}",
+      ".ingame .track{width:34px;height:19px;border-radius:999px;background:#3a261e;border:1px solid #8a6d43;position:relative;flex:none}",
+      ".ingame .track::after{content:'';position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#cdb79e;transition:transform .2s}",
+      ".ingame input:checked + .track{background:#6b1f2e;border-color:#d6ae68}",
+      ".ingame input:checked + .track::after{transform:translateX(15px);background:#f0d9a8}",
+      ".ingame.locked{cursor:not-allowed;opacity:.7}",
+      ".lots-table tr.off td{opacity:.45}",
+      ".lots-table select[data-twist]{border-color:rgba(214,174,104,.5)}",
+      ".lots-table th:nth-child(1),.lots-table td:nth-child(1){width:46px}",
+      ".lots-table th:nth-child(2),.lots-table td:nth-child(2){width:86px}",
+      ".lots-table th:nth-child(3),.lots-table td:nth-child(3){width:16%}",
+      ".lots-table th:nth-child(4),.lots-table td:nth-child(4){width:14.5%}",
+      ".lots-table th:nth-child(5),.lots-table td:nth-child(5){width:9.5%}",
+      ".lots-table th:nth-child(6),.lots-table td:nth-child(6){width:14%}",
+      ".lots-table th:nth-child(7),.lots-table td:nth-child(7){width:10.5%}",
+      ".lots-table th:nth-child(8),.lots-table td:nth-child(8){width:15%}",
+      ".lots-table th:nth-child(9),.lots-table td:nth-child(9){width:15%}",
+      ".lots-table td{padding:0 3px}",
+      ".lots-table select{font-size:12px;padding-left:6px;padding-right:14px}",
+      ".lots-table input[data-name]{font-size:12.5px}"
+    ].join("\n");
+    document.head.appendChild(css);
+  }
   // Приводим усложнения, включённость и текущий раунд в согласованное состояние
   function normalize(s) {
     for (let i = 0; i < MAX_N; i++) {
@@ -121,7 +195,8 @@
   let S = load();
   function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {} }
 
-  const $ = (id) => document.getElementById(id);
+  // если в браузере осталась страница прошлой версии без новых элементов — создаём их на лету
+  const $ = (id) => document.getElementById(id) || upgradeMarkup(id);
   const pad = (n) => String(n).padStart(2, "0");
 
   // Активные (включённые) лоты в порядке игры
@@ -523,5 +598,6 @@
     else document.exitFullscreen?.().catch(() => {});
   }
 
+  upgradeLegacyPage();
   buildCards(); buildBoard(); bind(); renderAll();
 })();
