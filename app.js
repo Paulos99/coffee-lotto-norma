@@ -55,7 +55,10 @@
     { name: "Колумбия, анаэробная", answers: [2, 8, 18, 23, 27] },
     { name: "Кения, натуральная", answers: [1, 6, 16, 23, 28] },
   ];
-  const defaultLot = (i) => ({ name: DEFAULT_LOTS[i].name, answers: DEFAULT_LOTS[i].answers.slice(), twist: null, twistAuto: true, on: true });
+  const CAT_KEYS = CATS.map(c => c.key);
+  const defaultLot = (i) => ({ name: DEFAULT_LOTS[i].name, ans: Object.fromEntries(CAT_KEYS.map((k, ci) => [k, DEFAULT_LOTS[i].answers[ci]])), twist: null, twistAuto: true, on: true });
+  const defaultCats = () => CATS.map(c => ({ id: c.key, name: c.ru, en: c.en, on: true, custom: false, items: c.items.map(([id, ru, en]) => ({ id, ru, en })) }));
+  const MAX_CATS = 8;
 
   const LS_KEY = "coffee-lotto-v2";
   const LS_OLD = "norma-coffee-lotto-v1"; // сохранение прошлой версии — переносим настройки лотов
@@ -66,7 +69,9 @@
     n: DEF_N,
     lots: Array.from({ length: MAX_N }, (_, i) => defaultLot(i)),
     round: 0,
-    revealed: Array.from({ length: MAX_N }, () => [false, false, false, false, false]),
+    cats: defaultCats(),
+    nextId: 1000,
+    revealed: Array.from({ length: MAX_N }, () => ({})),
     manual: Array.from({ length: MAX_N }, () => []),
     sound: true,
     history: true,
@@ -93,9 +98,36 @@
             }
           });
         }
+        if (!legacy && Array.isArray(raw.cats)) {
+          const cats = [];
+          raw.cats.slice(0, MAX_CATS).forEach(ct => {
+            if (!ct || typeof ct !== "object" || typeof ct.id !== "string" || cats.some(x => x.id === ct.id)) return;
+            const items = [];
+            (Array.isArray(ct.items) ? ct.items : []).forEach(it => {
+              if (it && Number.isInteger(it.id) && typeof it.ru === "string" && !items.some(x => x.id === it.id)) items.push({ id: it.id, ru: it.ru, en: typeof it.en === "string" ? it.en : "" });
+            });
+            if (!items.length) items.push({ id: 100000 + cats.length, ru: "Вариант 1", en: "" });
+            cats.push({ id: ct.id, name: typeof ct.name === "string" ? ct.name : "Категория", en: typeof ct.en === "string" ? ct.en : "", on: ct.on !== false, custom: ct.custom === true, items });
+          });
+          if (cats.length) s.cats = cats;
+          if (Number.isInteger(raw.nextId)) s.nextId = raw.nextId;
+        }
+        if (Array.isArray(raw.lots)) {
+          raw.lots.slice(0, MAX_N).forEach((l, i) => {
+            if (!l || typeof l !== "object") return;
+            if (l.ans && typeof l.ans === "object") {
+              Object.keys(l.ans).forEach(k => { if (Number.isInteger(l.ans[k])) s.lots[i].ans[k] = l.ans[k]; });
+            } else if (Array.isArray(l.answers) && l.answers.length === 5) {
+              CAT_KEYS.forEach((k, ci) => { const v = Number(l.answers[ci]); if (PARAM[v] && PARAM[v].cat === ci) s.lots[i].ans[k] = v; });
+            }
+          });
+        }
         if (Number.isInteger(raw.round) && raw.round >= 0 && raw.round < MAX_N) s.round = raw.round;
-        if (Array.isArray(raw.revealed)) raw.revealed.slice(0, MAX_N).forEach((r, i) => { if (Array.isArray(r)) s.revealed[i] = r.slice(0, 5).map(Boolean); });
-        if (Array.isArray(raw.manual)) raw.manual.slice(0, MAX_N).forEach((m, i) => { if (Array.isArray(m)) s.manual[i] = m.filter(x => PARAM[x]).map(Number); });
+        if (Array.isArray(raw.revealed)) raw.revealed.slice(0, MAX_N).forEach((r, i) => {
+          if (Array.isArray(r)) { CAT_KEYS.forEach((k, ci) => { s.revealed[i][k] = !!r[ci]; }); }
+          else if (r && typeof r === "object") { Object.keys(r).forEach(k => { s.revealed[i][k] = !!r[k]; }); }
+        });
+        if (Array.isArray(raw.manual)) raw.manual.slice(0, MAX_N).forEach((m, i) => { if (Array.isArray(m)) s.manual[i] = m.filter(x => Number.isInteger(x)); });
         if (typeof raw.sound === "boolean") s.sound = raw.sound;
         if (typeof raw.history === "boolean") s.history = raw.history;
       }
@@ -184,6 +216,14 @@
       const l = s.lots[i];
       if (l.twistAuto || !TWIST_KEYS.includes(l.twist)) { l.twist = defaultTwist(i, s.n); l.twistAuto = true; }
     }
+    if (!s.cats.some(ct => ct.on)) s.cats.forEach(ct => ct.on = true);
+    let maxId = 999;
+    s.cats.forEach(ct => ct.items.forEach(it => { if (it.id > maxId) maxId = it.id; }));
+    if (!(s.nextId > maxId)) s.nextId = maxId + 1;
+    s.lots.forEach(l => {
+      if (!l.ans || typeof l.ans !== "object") l.ans = {};
+      s.cats.forEach(ct => { if (!ct.items.some(it => it.id === l.ans[ct.id])) l.ans[ct.id] = ct.items[0].id; });
+    });
     if (!s.lots.slice(0, s.n).some(l => l.on)) s.lots.slice(0, s.n).forEach(l => l.on = true);
     const act = [];
     for (let i = 0; i < s.n; i++) if (s.lots[i].on) act.push(i);
@@ -202,6 +242,18 @@
   // Активные (включённые) лоты в порядке игры
   const activeIdx = () => { const a = []; for (let i = 0; i < S.n; i++) if (S.lots[i].on) a.push(i); return a; };
   const twistOf = (i) => TWISTS[S.lots[i].twist] || TWISTS.none;
+
+  // ─── Контрольное поле: включённые категории, нумерация, ответы ───
+  const enCats = () => S.cats.filter(ct => ct.on);
+  const catCount = () => enCats().length;
+  function numbering() {
+    const m = {}; let n = 0;
+    enCats().forEach(ct => ct.items.forEach(it => { m[it.id] = ++n; }));
+    return m;
+  }
+  const answerId = (lot, ct) => ct.items.some(it => it.id === lot.ans[ct.id]) ? lot.ans[ct.id] : ct.items[0].id;
+  const revCount = (r) => enCats().filter(ct => S.revealed[r][ct.id]).length;
+  const charsWord = (k) => plural(k, "характеристику", "характеристики", "характеристик");
 
   function plural(k, one, few, many) {
     const a = k % 10, b = k % 100;
@@ -257,16 +309,21 @@
   const BEAN = '<svg class="bean" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg%I" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F1D79F"/><stop offset=".55" stop-color="#D6AE68"/><stop offset="1" stop-color="#9C7438"/></linearGradient></defs><g transform="rotate(28 32 32)"><ellipse cx="32" cy="32" rx="17" ry="24" fill="url(#bg%I)" stroke="#6b4a22" stroke-width="1"/><path d="M32 9 C25 20 39 30 32 41 C27 48 30 52 32 55" fill="none" stroke="#5a1a25" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="26" cy="20" rx="3" ry="6" fill="#fff" opacity=".28" transform="rotate(20 26 20)"/></g></svg>';
 
   function buildCards() {
-    $("cards").innerHTML = CATS.map((c, i) => `
-      <div class="card" data-i="${i}" tabindex="0" role="button" aria-label="${c.ru}: открыть или закрыть">
+    const cats = enCats();
+    $("cards").style.setProperty("--cat-count", cats.length);
+    $("cards").classList.toggle("many", cats.length >= 6);
+    $("cards").classList.toggle("dense", cats.length >= 8);
+    $("cards").classList.toggle("few", cats.length <= 2);
+    $("cards").innerHTML = cats.map((c, i) => `
+      <div class="card" data-i="${i}" data-cat="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="${escapeHtml(c.name)}: открыть или закрыть">
         <div class="card-inner">
           <div class="face back">
-            <div class="back-top"><span class="back-idx">${i + 1}</span><span class="back-cat">${c.ru}</span></div>
+            <div class="back-top"><span class="back-idx">${i + 1}</span><span class="back-cat">${escapeHtml(c.name)}</span></div>
             ${BEAN.replace(/%I/g, String(i))}
             <div class="back-hint">Нажмите, чтобы открыть</div>
           </div>
           <div class="face front">
-            <div class="front-cat">${c.ru} · ${c.en}</div>
+            <div class="front-cat">${escapeHtml(c.name)}${c.en ? " · " + escapeHtml(c.en) : ""}</div>
             <div class="front-num">№ <span data-num></span></div>
             <div class="front-ru" data-ru></div>
             <div class="front-en" data-en></div>
@@ -281,14 +338,15 @@
   }
 
   function buildBoard() {
-    $("cats").innerHTML = CATS.map((c) => `
-      <div class="cat">
-        <div class="cat-label"><div class="cat-ru">${c.ru}</div><div class="cat-en">${c.en}</div></div>
-        <div class="cells ${c.cls}">
-          ${c.items.map(([id, ru, en]) => `
-            <button class="cell" data-id="${id}" title="${pad(id)} · ${ru}">
-              <span class="cell-num">${pad(id)}</span>
-              <span class="cell-txt"><span class="cell-ru">${ru}</span><span class="cell-en">${en}</span></span>
+    const cats = enCats(), num = numbering();
+    $("cats").innerHTML = cats.map((c) => `
+      <div class="cat" style="flex:${c.items.length > 6 ? 1.7 : 1} 1 0">
+        <div class="cat-label"><div class="cat-ru">${escapeHtml(c.name)}</div></div>
+        <div class="cells" style="grid-template-columns:repeat(${c.items.length > 6 ? Math.ceil(c.items.length / 2) : Math.max(1, c.items.length)},minmax(0,1fr))">
+          ${c.items.map((it) => `
+            <button class="cell" data-id="${it.id}" title="${pad(num[it.id])} · ${escapeHtml(it.ru)}">
+              <span class="cell-num">${pad(num[it.id])}</span>
+              <span class="cell-txt"><span class="cell-ru">${escapeHtml(it.ru)}</span></span>
               <span class="hist"></span>
             </button>`).join("")}
         </div>
@@ -332,31 +390,31 @@
   }
 
   function renderCards() {
-    const lot = S.lots[S.round], rev = S.revealed[S.round];
+    const lot = S.lots[S.round], rev = S.revealed[S.round], cats = enCats(), num = numbering();
     document.querySelectorAll(".card").forEach(el => {
-      const i = +el.dataset.i, p = PARAM[lot.answers[i]];
-      el.classList.toggle("open", !!rev[i]);
-      el.setAttribute("aria-pressed", String(!!rev[i]));
-      el.querySelector("[data-num]").textContent = pad(p.id);
+      const i = +el.dataset.i, ct = cats[i]; if (!ct) return;
+      const aid = answerId(lot, ct), it = ct.items.find(x => x.id === aid);
+      el.classList.toggle("open", !!rev[ct.id]);
+      el.setAttribute("aria-pressed", String(!!rev[ct.id]));
+      el.querySelector("[data-num]").textContent = pad(num[aid]);
       const ru = el.querySelector("[data-ru]");
-      ru.textContent = p.ru; ru.classList.toggle("long", p.ru.length > 13);
-      el.querySelector("[data-en]").textContent = p.en;
+      ru.textContent = it.ru; ru.classList.toggle("long", it.ru.length > 13);
+      el.querySelector("[data-en]").textContent = it.en || "";
     });
-    const n = rev.filter(Boolean).length;
-    const pos = activeIdx().indexOf(S.round) + 1;
-    $("btnNextLabel").textContent = n === 5 ? "Все открыты" : "Открыть следующий";
-    $("btnNext").disabled = n === 5;
+    const n = revCount(S.round), C = cats.length;
+    $("btnNextLabel").textContent = n === C ? "Все открыты" : "Открыть следующий";
+    $("btnNext").disabled = n === C;
   }
 
   function renderBoard() {
     const lot = S.lots[S.round], rev = S.revealed[S.round];
     const lit = new Set();
-    lot.answers.forEach((a, i) => { if (rev[i]) lit.add(a); });
+    enCats().forEach(ct => { if (rev[ct.id]) lit.add(answerId(lot, ct)); });
     const manual = new Set(S.manual[S.round]);
     // метки прошлых раундов: параметры-ответы предыдущих включённых раундов (по номеру на экране)
     const hist = {};
     const act = activeIdx(), pos = act.indexOf(S.round);
-    for (let p = 0; p < pos; p++) S.lots[act[p]].answers.forEach(a => { (hist[a] = hist[a] || []).push(p + 1); });
+    for (let p = 0; p < pos; p++) enCats().forEach(ct => { const a = answerId(S.lots[act[p]], ct); (hist[a] = hist[a] || []).push(p + 1); });
     document.querySelectorAll(".cell").forEach(el => {
       const id = +el.dataset.id;
       el.classList.toggle("lit", lit.has(id));
@@ -369,10 +427,10 @@
   function renderRounds() {
     const act = activeIdx(), pos = act.indexOf(S.round);
     document.querySelectorAll(".medal").forEach(el => {
-      const r = +el.dataset.r, n = S.revealed[r].filter(Boolean).length;
+      const r = +el.dataset.r, n = revCount(r), C = catCount();
       el.classList.toggle("active", r === S.round);
-      el.classList.toggle("done", n === 5 && r !== S.round);
-      el.classList.toggle("partial", n > 0 && n < 5 && r !== S.round);
+      el.classList.toggle("done", n === C && r !== S.round);
+      el.classList.toggle("partial", n > 0 && n < C && r !== S.round);
     });
     $("btnPrev").disabled = pos <= 0;
     $("btnNextRound").disabled = pos >= act.length - 1;
@@ -388,41 +446,52 @@
   function renderRules() {
     const act = activeIdx(), K = act.length;
     $("rulesSub").textContent = `${K} ${roundsWord(K)} · слепая дегустация батч-брю`;
-    $("rulesIntro").textContent = K === 1
-      ? "В игре 1 раунд и 1 сорт кофе. Игроки пробуют кофе вслепую и угадывают его 5 характеристик: континент, страну, обработку, высоту и разновидность. Побеждает тот, кто соберёт больше всего фишек."
-      : `В игре ${K} ${roundsWord(K)} и ${K} ${sortsWord(K)} кофе. В каждом раунде игроки пробуют кофе вслепую и угадывают его 5 характеристик: континент, страну, обработку, высоту и разновидность. Побеждает тот, кто соберёт больше всего фишек к концу ${K}-го раунда.`;
+    const ec = enCats(), C = ec.length;
+    const names = ec.map(ct => ct.name.toLowerCase());
+    const list = names.length > 1 ? names.slice(0, -1).join(", ") + " и " + names[names.length - 1] : names[0];
+    $("rulesIntro").textContent = (K === 1
+      ? "В игре 1 раунд и 1 сорт кофе. Игроки пробуют кофе вслепую и угадывают его "
+      : `В игре ${K} ${roundsWord(K)} и ${K} ${sortsWord(K)} кофе. В каждом раунде игроки пробуют кофе вслепую и угадывают его `)
+      + `${C} ${charsWord(C)}: ${list}. Побеждает тот, кто соберёт больше всего фишек` + (K === 1 ? "." : ` к концу ${K}-го раунда.`);
     $("rulesEnd").textContent = K === 1
       ? "После раунда все считают фишки. У кого их больше — забирает приз или титул главного кофейного сомелье."
       : `После ${K}-го раунда все считают фишки. У кого их больше — забирает приз или титул главного кофейного сомелье.`;
     $("rulesTwists").innerHTML = act.map((i, p) => { const tw = twistOf(i); return `<li value="${p + 1}"><b>${tw.title}.</b> ${tw.desc}</li>`; }).join("");
   }
 
-  function renderAll() { buildMedallions(); renderHeader(); renderCards(); renderBoard(); renderRounds(); renderSound(); renderRules(); $("toggleHistory").checked = S.history; }
+  let boardSig = "";
+  function syncBoard() {
+    const sig = JSON.stringify(enCats().map(ct => [ct.id, ct.name, ct.en, ct.items.map(it => [it.id, it.ru, it.en])]));
+    if (sig === boardSig) return;
+    boardSig = sig; buildCards(); buildBoard();
+  }
+  function renderAll() { syncBoard(); buildMedallions(); renderHeader(); renderCards(); renderBoard(); renderRounds(); renderSound(); renderRules(); $("toggleHistory").checked = S.history; }
 
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
   // ─── Действия ─────────────────────────────────────────────
   function toggleCard(i) {
+    const ct = enCats()[i]; if (!ct) return;
     const rev = S.revealed[S.round];
-    rev[i] = !rev[i];
-    if (rev[i]) playFlip(); else playClose();
+    rev[ct.id] = !rev[ct.id];
+    if (rev[ct.id]) playFlip(); else playClose();
     save(); renderCards(); renderBoard(); renderRounds();
   }
   function revealNext() {
     const rev = S.revealed[S.round];
-    const i = rev.indexOf(false);
-    if (i < 0) return;
-    rev[i] = true; playFlip();
+    const ct = enCats().find(ct => !rev[ct.id]);
+    if (!ct) return;
+    rev[ct.id] = true; playFlip();
     save(); renderCards(); renderBoard(); renderRounds();
   }
   function revealAll() {
-    const rev = S.revealed[S.round];
-    if (rev.every(Boolean)) return;
-    rev.forEach((_, i) => rev[i] = true); playFlip();
+    const rev = S.revealed[S.round], cats = enCats();
+    if (cats.every(ct => rev[ct.id])) return;
+    cats.forEach(ct => rev[ct.id] = true); playFlip();
     save(); renderCards(); renderBoard(); renderRounds();
   }
   function hideRound() {
-    S.revealed[S.round] = [false, false, false, false, false];
+    S.revealed[S.round] = {};
     playClose(); save(); renderCards(); renderBoard(); renderRounds();
   }
   function goRound(r) {
@@ -500,6 +569,11 @@
       ? `В игре: ${K} ${roundsWord(K)}`
       : `В игре: ${K} из ${S.n} ${plural(S.n, "раунда", "раундов", "раундов")}`;
 
+    const ec = enCats();
+    const thead = document.querySelector("#lotsModal .lots-table thead tr");
+    if (thead) thead.innerHTML = `<th>Лот</th><th>В игре</th><th>Название / заметка</th>${ec.map(ct => `<th>${escapeHtml(ct.name)}</th>`).join("")}<th>Усложнение раунда</th>`;
+    const table = document.querySelector("#lotsModal .lots-table");
+    if (table) table.style.minWidth = ec.length > 5 ? (900 + ec.length * 130) + "px" : "";
     $("lotsBody").innerHTML = S.lots.slice(0, S.n).map((lot, r) => {
       const locked = lot.on && K <= 1;
       return `
@@ -511,16 +585,16 @@
           </label>
         </td>
         <td><input type="text" maxlength="60" data-name value="${escapeHtml(lot.name)}" placeholder="Например: Эфиопия, термос №${r + 1}"></td>
-        ${CATS.map((c, ci) => `<td><select data-ci="${ci}">${c.items.map(([id, ru]) => `<option value="${id}" ${lot.answers[ci] === id ? "selected" : ""}>${ru}</option>`).join("")}</select></td>`).join("")}
+        ${ec.map(ct => `<td><select data-cat="${escapeHtml(ct.id)}">${ct.items.map(it => `<option value="${it.id}" ${answerId(lot, ct) === it.id ? "selected" : ""}>${escapeHtml(it.ru)}</option>`).join("")}</select></td>`).join("")}
         <td><select data-twist>${TWIST_KEYS.map(k => `<option value="${k}" ${lot.twist === k ? "selected" : ""}>${k === "none" ? "Без усложнения" : TWISTS[k].title}</option>`).join("")}</select></td>
       </tr>`;
     }).join("");
     $("lotsBody").querySelectorAll("input[data-name]").forEach(inp => inp.addEventListener("input", () => {
       S.lots[+inp.closest("tr").dataset.r].name = inp.value; save(); flashSaved();
     }));
-    $("lotsBody").querySelectorAll("select[data-ci]").forEach(sel => sel.addEventListener("change", () => {
+    $("lotsBody").querySelectorAll("select[data-cat]").forEach(sel => sel.addEventListener("change", () => {
       const r = +sel.closest("tr").dataset.r;
-      S.lots[r].answers[+sel.dataset.ci] = +sel.value; save(); renderCards(); renderBoard(); flashSaved();
+      S.lots[r].ans[sel.dataset.cat] = +sel.value; save(); renderCards(); renderBoard(); flashSaved();
     }));
     $("lotsBody").querySelectorAll("select[data-twist]").forEach(sel => sel.addEventListener("change", () => {
       const r = +sel.closest("tr").dataset.r;
@@ -538,6 +612,139 @@
   function closeModals() { $("lotsModal").hidden = true; $("rulesModal").hidden = true; }
   const modalOpen = () => !$("lotsModal").hidden || !$("rulesModal").hidden;
 
+
+  // ─── Вкладки настроек и редактор контрольного поля ─────────
+  let setupTab = "lots";
+  function setSetupTab(t) {
+    setupTab = t;
+    $("tabLots").hidden = t !== "lots";
+    $("tabBoard").hidden = t !== "board";
+    document.querySelectorAll(".setup-tab").forEach(b => {
+      const on = b.dataset.tab === t;
+      b.classList.toggle("active", on); b.setAttribute("aria-selected", String(on));
+    });
+    const bd = $("btnBoardDefaults"), dl = $("btnDefaults");
+    if (bd) bd.hidden = t !== "board";
+    if (dl) dl.hidden = t === "board";
+    if (t === "board") buildBoardEditor(); else buildLotsTable();
+  }
+  function boardChanged(rebuildEditor, focusSel) {
+    normalize(S);
+    save(); renderAll(); buildLotsTable();
+    if (rebuildEditor) buildBoardEditor();
+    else updateEditorNumbers();
+    flashSaved();
+    if (focusSel) { const el = document.querySelector(focusSel); if (el) { el.focus(); if (el.select) el.select(); } }
+  }
+  function updateEditorNumbers() {
+    const num = numbering(), ec = enCats();
+    document.querySelectorAll("#boardEditor .be-cat").forEach(card => {
+      const ct = S.cats.find(x => x.id === card.dataset.cat); if (!ct) return;
+      card.querySelectorAll(".be-item[data-item]").forEach(row => {
+        const n = row.querySelector(".be-num");
+        n.textContent = ct.on && num[+row.dataset.item] ? pad(num[+row.dataset.item]) : "–";
+      });
+    });
+    const total = ec.reduce((a, ct) => a + ct.items.length, 0);
+    $("boardSummary").textContent = (ec.length === S.cats.length ? `В игре: ${ec.length} ${plural(ec.length, "категория", "категории", "категорий")}` : `В игре: ${ec.length} из ${S.cats.length}`) + ` · ${total} ${plural(total, "вариант", "варианта", "вариантов")}`;
+  }
+  function buildBoardEditor() {
+    const box = $("boardEditor"); if (!box) return;
+    const onCount = enCats().length;
+    box.innerHTML = S.cats.map((ct, ci) => {
+      const locked = ct.on && onCount <= 1;
+      const canDelete = S.cats.length > 1;
+      return `
+      <section class="be-cat ${ct.on ? "" : "off"}" data-cat="${escapeHtml(ct.id)}" style="--i:${ci}">
+        <header class="be-head">
+          <span class="be-order">${ci + 1}</span>
+          <label class="ingame ${locked ? "locked" : ""}" title="${locked ? "Хотя бы одна категория должна остаться на поле" : (ct.on ? "Категория на поле — нажмите, чтобы убрать" : "Категория убрана — нажмите, чтобы вернуть")}">
+            <input type="checkbox" data-cat-on ${ct.on ? "checked" : ""} ${locked ? "disabled" : ""}><span class="track"></span><span>${ct.on ? "Да" : "Нет"}</span>
+          </label>
+          <input class="be-name" type="text" maxlength="40" data-cat-name value="${escapeHtml(ct.name)}" aria-label="Название категории" placeholder="Название категории">
+          <span class="be-count">${ct.items.length} ${plural(ct.items.length, "вариант", "варианта", "вариантов")}${ct.custom ? " · своя" : ""}</span>
+          ${canDelete ? `<button class="be-del" data-cat-del title="Удалить категорию" aria-label="Удалить категорию">Удалить</button>` : ""}
+        </header>
+        <div class="be-items">
+          ${ct.items.map(it => `
+          <div class="be-item" data-item="${it.id}">
+            <span class="be-num"></span>
+            <input class="be-text" type="text" maxlength="40" data-item-text value="${escapeHtml(it.ru)}" aria-label="Вариант">
+            <button class="be-x" data-item-del title="${ct.items.length <= 1 ? "В категории должен остаться хотя бы один вариант" : "Убрать вариант"}" aria-label="Убрать вариант" ${ct.items.length <= 1 ? "disabled" : ""}>×</button>
+          </div>`).join("")}
+          <div class="be-item be-add">
+            <span class="be-num">+</span>
+            <input class="be-text" type="text" maxlength="40" data-item-new placeholder="Добавить вариант" aria-label="Новый вариант">
+            <button class="be-add-btn" data-item-add title="Добавить (Enter)">↵</button>
+          </div>
+        </div>
+      </section>`;
+    }).join("");
+    const catOf = (el) => S.cats.find(x => x.id === el.closest(".be-cat").dataset.cat);
+    box.querySelectorAll("input[data-cat-on]").forEach(inp => inp.addEventListener("change", () => {
+      const ct = catOf(inp);
+      if (!inp.checked && enCats().length <= 1) { toast("Хотя бы одна категория должна остаться на поле"); buildBoardEditor(); return; }
+      ct.on = inp.checked;
+      boardChanged(true);
+    }));
+    box.querySelectorAll("input[data-cat-name]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const ct = catOf(inp);
+        ct.name = inp.value; if (!ct.custom) ct.en = "";
+        normalize(S); save(); renderAll(); buildLotsTable(); flashSaved();
+      });
+      inp.addEventListener("blur", () => { const ct = catOf(inp); if (!ct.name.trim()) { ct.name = "Категория"; inp.value = ct.name; boardChanged(false); } });
+    });
+    box.querySelectorAll("[data-cat-del]").forEach(btn => btn.addEventListener("click", () => {
+      const ct = catOf(btn);
+      if (S.cats.length <= 1) return;
+      if (!confirm(`Удалить категорию «${ct.name}»? Её можно вернуть кнопкой «Вернуть стандартное поле».`)) return;
+      S.cats = S.cats.filter(x => x !== ct);
+      boardChanged(true);
+    }));
+    box.querySelectorAll("input[data-item-text]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const ct = catOf(inp), id = +inp.closest(".be-item").dataset.item;
+        const it = ct.items.find(x => x.id === id); if (!it) return;
+        it.ru = inp.value; it.en = "";
+        save(); renderAll(); buildLotsTable(); flashSaved();
+      });
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
+      inp.addEventListener("blur", () => { const ct = catOf(inp), id = +inp.closest(".be-item").dataset.item; const it = ct.items.find(x => x.id === id); if (it && !it.ru.trim()) { it.ru = "Вариант"; inp.value = it.ru; save(); renderAll(); buildLotsTable(); } });
+    });
+    box.querySelectorAll("[data-item-del]").forEach(btn => btn.addEventListener("click", () => {
+      const ct = catOf(btn), id = +btn.closest(".be-item").dataset.item;
+      if (ct.items.length <= 1) return;
+      ct.items = ct.items.filter(x => x.id !== id);
+      S.manual.forEach(m => { const k = m.indexOf(id); if (k >= 0) m.splice(k, 1); });
+      boardChanged(true);
+    }));
+    const addItem = (inp) => {
+      const ct = catOf(inp), v = inp.value.trim();
+      if (!v) { inp.focus(); return; }
+      ct.items.push({ id: S.nextId++, ru: v, en: "" });
+      boardChanged(true, `.be-cat[data-cat="${CSS.escape(ct.id)}"] input[data-item-new]`);
+    };
+    box.querySelectorAll("input[data-item-new]").forEach(inp => inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addItem(inp); } }));
+    box.querySelectorAll("[data-item-add]").forEach(btn => btn.addEventListener("click", () => addItem(btn.closest(".be-item").querySelector("input[data-item-new]"))));
+    const add = $("btnAddCat"); if (add) add.disabled = S.cats.length >= MAX_CATS;
+    updateEditorNumbers();
+  }
+  function addCategory() {
+    if (S.cats.length >= MAX_CATS) { toast(`Можно добавить не больше ${MAX_CATS} категорий`); return; }
+    const id = "c" + Date.now().toString(36) + Math.floor(Math.random() * 1000);
+    const items = [1, 2, 3].map(k => ({ id: S.nextId++, ru: "Вариант " + k, en: "" }));
+    S.cats.push({ id, name: "Новая категория", en: "", on: true, custom: true, items });
+    boardChanged(true, `.be-cat[data-cat="${id}"] input[data-cat-name]`);
+    const card = document.querySelector(`.be-cat[data-cat="${id}"]`); if (card) card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  function resetBoard() {
+    if (!confirm("Вернуть стандартное контрольное поле: 5 категорий и 30 вариантов?")) return;
+    S.cats = defaultCats();
+    boardChanged(true);
+    toast("Стандартное поле восстановлено");
+  }
+
   // ─── События ──────────────────────────────────────────────
   function bind() {
     $("btnNext").addEventListener("click", revealNext);
@@ -545,11 +752,14 @@
     $("btnHide").addEventListener("click", hideRound);
     $("btnPrev").addEventListener("click", () => stepRound(-1));
     $("btnNextRound").addEventListener("click", () => stepRound(1));
-    $("btnLots").addEventListener("click", () => { buildLotsTable(); openModal("lotsModal"); });
+    $("btnLots").addEventListener("click", () => { setSetupTab(setupTab); openModal("lotsModal"); });
     $("btnRules").addEventListener("click", () => { renderRules(); openModal("rulesModal"); });
     document.querySelectorAll(".modal-backdrop").forEach(bd => {
       bd.addEventListener("click", (e) => { if (e.target === bd || e.target.closest("[data-close]")) closeModals(); });
     });
+    document.querySelectorAll(".setup-tab").forEach(b => b.addEventListener("click", () => setSetupTab(b.dataset.tab)));
+    if ($("btnAddCat")) $("btnAddCat").addEventListener("click", addCategory);
+    if ($("btnBoardDefaults")) $("btnBoardDefaults").addEventListener("click", resetBoard);
     $("cntMinus").addEventListener("click", () => setCount(S.n - 1));
     $("cntPlus").addEventListener("click", () => setCount(S.n + 1));
     document.querySelectorAll("#quickPicks .qp").forEach(b => b.addEventListener("click", () => setCount(+b.dataset.n)));
@@ -561,7 +771,7 @@
     });
     $("btnResetGame").addEventListener("click", () => {
       if (!confirm("Начать игру заново? Все карточки закроются, ручные отметки снимутся. Настройки лотов сохранятся.")) return;
-      S.revealed = Array.from({ length: MAX_N }, () => [false, false, false, false, false]);
+      S.revealed = Array.from({ length: MAX_N }, () => ({}));
       S.manual = Array.from({ length: MAX_N }, () => []);
       S.round = activeIdx()[0];
       resetTimer(); save(); buildLotsTable(); renderAll(); toast("Игра начата заново");
@@ -584,7 +794,7 @@
         e.preventDefault(); revealNext(); return;
       }
       if (e.key === "Enter" && tag !== "button") { revealNext(); return; }
-      if (/^[1-5]$/.test(e.key)) { toggleCard(+e.key - 1); return; }
+      if (/^[1-9]$/.test(e.key)) { toggleCard(+e.key - 1); return; }
       if (e.key === "ArrowRight") { stepRound(1); return; }
       if (e.key === "ArrowLeft") { stepRound(-1); return; }
       if (e.key === "a" || e.key === "A" || e.key === "ф" || e.key === "Ф") { revealAll(); return; }

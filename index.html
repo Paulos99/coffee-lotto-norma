@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <div class="bg-ornament" aria-hidden="true"></div>
@@ -91,11 +91,16 @@
   <div class="modal lots-modal" role="dialog" aria-modal="true" aria-labelledby="lotsTitle">
     <div class="modal-head">
       <div>
-        <h2 id="lotsTitle">Настроить лоты</h2>
+        <h2 id="lotsTitle">Настройки игры</h2>
         <p class="private-note">🔒 Видно только ведущему — не показывайте игрокам до вскрытия</p>
       </div>
       <button class="modal-close" data-close aria-label="Закрыть">✕</button>
     </div>
+    <div class="setup-tabs" role="tablist" aria-label="Разделы настроек">
+      <button class="setup-tab active" role="tab" id="tabBtnLots" data-tab="lots" aria-selected="true" aria-controls="tabLots"><span class="tab-num">1</span>Лоты и раунды</button>
+      <button class="setup-tab" role="tab" id="tabBtnBoard" data-tab="board" aria-selected="false" aria-controls="tabBoard"><span class="tab-num">2</span>Контрольное поле</button>
+    </div>
+    <div class="tab-pane" id="tabLots" role="tabpanel">
     <div class="count-bar">
       <div class="count-label">
         <div class="count-title">Количество раундов (лотов)</div>
@@ -121,9 +126,22 @@
         <tbody id="lotsBody"></tbody>
       </table>
     </div>
+    </div>
+    <div class="tab-pane board-editor" id="tabBoard" role="tabpanel" hidden>
+      <div class="be-intro">
+        <div>
+          <div class="count-title">Контрольное поле</div>
+          <div class="count-sub">Включайте и выключайте категории, меняйте названия и варианты или добавьте свою категорию. Номера 01, 02… пересчитываются сами.</div>
+        </div>
+        <div class="be-summary" id="boardSummary"></div>
+      </div>
+      <div class="be-list" id="boardEditor"></div>
+      <button class="be-add-cat" id="btnAddCat"><span aria-hidden="true">+</span> Добавить категорию</button>
+    </div>
     <div class="modal-foot">
       <div class="foot-left">
         <button class="btn ghost" id="btnDefaults">Вернуть стандартные лоты</button>
+        <button class="btn ghost" id="btnBoardDefaults" hidden>Вернуть стандартное поле</button>
         <button class="btn ghost danger" id="btnResetGame">Начать игру заново</button>
         <span class="foot-sep" aria-hidden="true"></span>
         <label class="switch"><input type="checkbox" id="toggleHistory" checked><span class="track"></span><span>Метки прошлых раундов</span></label>
@@ -171,6 +189,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
