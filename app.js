@@ -323,10 +323,9 @@
             <div class="back-hint">Нажмите, чтобы открыть</div>
           </div>
           <div class="face front">
-            <div class="front-cat">${escapeHtml(c.name)}${c.en ? " · " + escapeHtml(c.en) : ""}</div>
+            <div class="front-cat">${escapeHtml(c.name)}</div>
             <div class="front-num">№ <span data-num></span></div>
             <div class="front-ru" data-ru></div>
-            <div class="front-en" data-en></div>
           </div>
         </div>
       </div>`).join("");
@@ -399,8 +398,7 @@
       el.querySelector("[data-num]").textContent = pad(num[aid]);
       const ru = el.querySelector("[data-ru]");
       ru.textContent = it.ru; ru.classList.toggle("long", it.ru.length > 13);
-      el.querySelector("[data-en]").textContent = it.en || "";
-    });
+      });
     const n = revCount(S.round), C = cats.length;
     $("btnNextLabel").textContent = n === C ? "Все открыты" : "Открыть следующий";
     $("btnNext").disabled = n === C;
@@ -675,7 +673,7 @@
           <div class="be-item be-add">
             <span class="be-num">+</span>
             <input class="be-text" type="text" maxlength="40" data-item-new placeholder="Добавить вариант" aria-label="Новый вариант">
-            <button class="be-add-btn" data-item-add title="Добавить (Enter)">↵</button>
+            <button class="be-add-btn" data-item-add title="Добавить">↵</button>
           </div>
         </div>
       </section>`;
