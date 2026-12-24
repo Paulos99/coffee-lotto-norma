@@ -175,12 +175,12 @@
     const css = document.createElement("style"); css.id = "legacyCompatCss";
     css.textContent = [
       ".count-bar{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px 26px;margin:4px 0 14px;padding:12px 18px;border-radius:14px;background:linear-gradient(135deg,rgba(107,31,46,.55),rgba(58,32,24,.6));border:1px solid rgba(214,174,104,.28)}",
-      ".count-title{font-family:'Playfair Display',serif;font-size:22px;font-weight:700;color:#f0d9a8}",
+      ".count-title{font-family:'Philosopher',Georgia,serif;font-size:24px;font-weight:400;color:#f0d9a8}",
       ".count-sub{font-size:12px;color:#cdb79e}",
       ".stepper{display:flex;align-items:center;gap:8px}",
       ".step-btn{width:36px;height:36px;border-radius:50%;border:1px solid #b08d57;background:#3a261e;color:#f0d9a8;font-size:22px;line-height:1;cursor:pointer}",
       ".step-btn:disabled{opacity:.35;cursor:default}",
-      ".step-val{min-width:44px;text-align:center;font-family:'Playfair Display',serif;font-size:32px;font-weight:700;color:#f6ead6}",
+      ".step-val{min-width:44px;text-align:center;font-family:'Philosopher',Georgia,serif;font-size:32px;font-weight:400;color:#f6ead6}",
       ".quick-picks{display:flex;align-items:center;gap:6px}",
       ".qp-label{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#cdb79e;margin-right:4px}",
       ".qp{min-width:34px;height:32px;border-radius:9px;border:1px solid rgba(214,174,104,.45);background:rgba(58,38,30,.7);color:#f6ead6;font-weight:700;cursor:pointer}",
@@ -397,7 +397,7 @@
       el.setAttribute("aria-pressed", String(!!rev[ct.id]));
       el.querySelector("[data-num]").textContent = pad(num[aid]);
       const ru = el.querySelector("[data-ru]");
-      ru.textContent = it.ru; ru.classList.toggle("long", it.ru.length > 13);
+      ru.textContent = it.ru; ru.classList.toggle("long", it.ru.length > 13); ru.classList.toggle("num", /\d/.test(it.ru) && it.ru.length <= 13);
       });
     const n = revCount(S.round), C = cats.length;
     $("btnNextLabel").textContent = n === C ? "Все открыты" : "Открыть следующий";
