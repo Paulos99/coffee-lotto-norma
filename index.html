@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Кофейное лото · NORMA — экран ведущего</title>
-<meta name="description" content="Интерактивное поле ведущего для игры «Кофейное лото» NORMA: 6 раундов слепой дегустации батч-брю.">
+<title>Кофейное лото — экран ведущего</title>
+<meta name="description" content="Интерактивное поле ведущего для игры «Кофейное лото»: слепая дегустация батч-брю.">
 <meta name="theme-color" content="#1C120E">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235C1B28'/%3E%3Cellipse cx='32' cy='32' rx='15' ry='21' fill='%23D6AE68' transform='rotate(25 32 32)'/%3E%3Cpath d='M32 12 C26 22 38 42 32 52' stroke='%235C1B28' stroke-width='3' fill='none' transform='rotate(25 32 32)'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,12 +22,12 @@
       <svg class="brand-leaf" viewBox="0 0 120 40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M118 20 C90 20 60 18 4 20"/><path d="M104 20 C100 10 92 8 86 12 C90 18 98 20 104 20Z" fill="currentColor" stroke="none"/><path d="M104 20 C100 30 92 32 86 28 C90 22 98 20 104 20Z" fill="currentColor" stroke="none" opacity=".8"/><path d="M84 20 C80 9 71 7 65 12 C70 18 78 20 84 20Z" fill="currentColor" stroke="none"/><path d="M84 20 C80 31 71 33 65 28 C70 22 78 20 84 20Z" fill="currentColor" stroke="none" opacity=".8"/><path d="M62 20 C58 10 50 8 44 13 C49 18 57 20 62 20Z" fill="currentColor" stroke="none"/><path d="M62 20 C58 30 50 32 44 27 C49 22 57 20 62 20Z" fill="currentColor" stroke="none" opacity=".8"/><path d="M40 20 C36 12 29 10 24 14 C28 19 35 20 40 20Z" fill="currentColor" stroke="none"/><path d="M40 20 C36 28 29 30 24 26 C28 21 35 20 40 20Z" fill="currentColor" stroke="none" opacity=".8"/></g></svg>
       <div class="brand-text">
         <h1>Кофейное лото</h1>
-        <p>Экран ведущего <span class="dot">·</span> NORMA <span class="dot">·</span> батч-брю</p>
+        <p>Экран ведущего <span class="dot">·</span> слепая дегустация батч-брю</p>
       </div>
     </div>
 
     <div class="round-banner" id="roundBanner">
-      <div class="round-pill"><span class="rp-label">Раунд</span><span class="rp-num" id="roundNum">1</span><span class="rp-total">/ 6</span></div>
+      <div class="round-pill"><span class="rp-label">Раунд</span><span class="rp-num" id="roundNum">1</span><span class="rp-total" id="roundTotal">/ 6</span></div>
       <div class="twist">
         <div class="twist-title" id="twistTitle">Слепой старт</div>
         <div class="twist-desc" id="twistDesc">Ставки делаются молча, до общего обсуждения.</div>
@@ -42,7 +42,7 @@
     </div>
 
     <div class="controls">
-      <button class="ctl" id="btnLots" title="Настроить 6 лотов">
+      <button class="ctl" id="btnLots" title="Настроить лоты">
         <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg><span>Настроить лоты</span>
       </button>
       <button class="ctl" id="btnRules" title="Правила игры">
@@ -101,14 +101,33 @@
   <div class="modal lots-modal" role="dialog" aria-modal="true" aria-labelledby="lotsTitle">
     <div class="modal-head">
       <div>
-        <h2 id="lotsTitle">Настроить 6 лотов</h2>
+        <h2 id="lotsTitle">Настроить лоты</h2>
         <p class="private-note">🔒 Видно только ведущему — не показывайте игрокам до вскрытия</p>
       </div>
       <button class="modal-close" data-close aria-label="Закрыть">✕</button>
     </div>
+    <div class="count-bar">
+      <div class="count-label">
+        <div class="count-title">Количество раундов (лотов)</div>
+        <div class="count-sub">От 1 до 12 · каждый раунд — одно кофейное зерно</div>
+      </div>
+      <div class="stepper">
+        <button class="step-btn" id="cntMinus" aria-label="Меньше раундов">−</button>
+        <output class="step-val" id="cntVal">6</output>
+        <button class="step-btn" id="cntPlus" aria-label="Больше раундов">+</button>
+      </div>
+      <div class="quick-picks" id="quickPicks">
+        <span class="qp-label">Быстрый выбор</span>
+        <button class="qp" data-n="4">4</button>
+        <button class="qp" data-n="6">6</button>
+        <button class="qp" data-n="8">8</button>
+        <button class="qp" data-n="10">10</button>
+      </div>
+      <div class="play-summary" id="playSummary">В игре: 6 раундов</div>
+    </div>
     <div class="lots-table-wrap">
       <table class="lots-table">
-        <thead><tr><th>Лот</th><th>Название / заметка</th><th>Континент</th><th>Страна</th><th>Обработка</th><th>Высота</th><th>Разновидность</th></tr></thead>
+        <thead><tr><th>Лот</th><th>В игре</th><th>Название / заметка</th><th>Континент</th><th>Страна</th><th>Обработка</th><th>Высота</th><th>Разновидность</th><th>Усложнение раунда</th></tr></thead>
         <tbody id="lotsBody"></tbody>
       </table>
     </div>
@@ -129,13 +148,13 @@
 <div class="modal-backdrop" id="rulesModal" hidden>
   <div class="modal rules-modal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
     <div class="modal-head">
-      <div><h2 id="rulesTitle">Правила «Кофейного лото»</h2><p class="private-note">6 раундов · слепая дегустация батч-брю</p></div>
+      <div><h2 id="rulesTitle">Правила «Кофейного лото»</h2><p class="private-note" id="rulesSub">6 раундов · слепая дегустация батч-брю</p></div>
       <button class="modal-close" data-close aria-label="Закрыть">✕</button>
     </div>
     <div class="rules-body">
       <div class="rule-block">
         <h3>В чём суть</h3>
-        <p>В игре 6 раундов и 6 разных сортов кофе. В каждом раунде игроки пробуют кофе вслепую и угадывают его 5 характеристик: континент, страну, обработку, высоту и разновидность. Побеждает тот, кто соберёт больше всего фишек к концу 6-го раунда.</p>
+        <p id="rulesIntro">В игре 6 раундов и 6 разных сортов кофе. В каждом раунде игроки пробуют кофе вслепую и угадывают его 5 характеристик: континент, страну, обработку, высоту и разновидность. Побеждает тот, кто соберёт больше всего фишек к концу 6-го раунда.</p>
       </div>
       <div class="rule-block">
         <h3>Как проходит раунд</h3>
@@ -152,7 +171,7 @@
       </div>
       <div class="rule-block wide">
         <h3>Конец игры</h3>
-        <p>После 6-го раунда все считают фишки. У кого их больше — забирает приз или титул главного кофейного сомелье.</p>
+        <p id="rulesEnd">После 6-го раунда все считают фишки. У кого их больше — забирает приз или титул главного кофейного сомелье.</p>
       </div>
     </div>
   </div>

@@ -1,4 +1,4 @@
-/* Кофейное лото · NORMA — логика экрана ведущего */
+/* Кофейное лото — логика экрана ведущего */
 (function () {
   "use strict";
 
@@ -19,14 +19,26 @@
   const PARAM = {};
   CATS.forEach((c, ci) => c.items.forEach(([id, ru, en]) => { PARAM[id] = { id, ru, en, cat: ci }; }));
 
-  const ROUNDS = [
-    { title: "Слепой старт", desc: "Ставки делаются молча, до общего обсуждения." },
-    { title: "Дубль на обработку", desc: "Угаданный метод обработки приносит ×2 фишек (+2 вместо +1)." },
-    { title: "Обмен жетоном", desc: "Перед вскрытием можно передвинуть одну фишку или поменяться с соседом." },
-    { title: "Высокий риск", desc: "Угадали высоту: +3 фишки; ошиблись: −2 фишки." },
-    { title: "Командный шёпот", desc: "1 минута на обсуждение за столом перед ставками." },
-    { title: "Финал ×2", desc: "Все угаданные параметры последнего лота удваивают выигрыш." },
-  ];
+  // Усложнения раундов
+  const TWISTS = {
+    blind:    { title: "Слепой старт", desc: "Ставки делаются молча, до общего обсуждения." },
+    proc2:    { title: "Дубль на обработку", desc: "Угаданный метод обработки приносит ×2 фишек (+2 вместо +1)." },
+    swap:     { title: "Обмен жетоном", desc: "Перед вскрытием можно передвинуть одну фишку или поменяться с соседом." },
+    risk:     { title: "Высокий риск", desc: "Угадали высоту: +3 фишки; ошиблись: −2 фишки." },
+    whisper:  { title: "Командный шёпот", desc: "1 минута на обсуждение за столом перед ставками.", timer: true },
+    final2:   { title: "Финал ×2", desc: "Все угаданные параметры последнего лота удваивают выигрыш." },
+    none:     { title: "Обычный раунд", desc: "Без усложнения — обычный подсчёт фишек." },
+  };
+  const TWIST_KEYS = ["blind", "proc2", "swap", "risk", "whisper", "final2", "none"];
+  const CLASSIC = ["blind", "proc2", "swap", "risk", "whisper", "final2"];
+
+  const MIN_N = 1, MAX_N = 12, DEF_N = 6;
+  // Усложнение по умолчанию для лота i (с нуля) при N лотах
+  function defaultTwist(i, n) {
+    if (n >= 2 && i === n - 1) return "final2";
+    if (i < 5) return CLASSIC[i];
+    return "none";
+  }
 
   // Стандартные лоты: [континент, страна, обработка, высота, разновидность]
   const DEFAULT_LOTS = [
@@ -36,47 +48,94 @@
     { name: "Колумбия, Уила", answers: [2, 8, 17, 22, 27] },
     { name: "Руанда", answers: [1, 9, 15, 22, 25] },
     { name: "Гейша, анаэробная ферментация", answers: [3, 11, 18, 23, 30] },
+    { name: "Гватемала, Антигуа", answers: [3, 10, 15, 22, 25] },
+    { name: "Индонезия, Суматра", answers: [4, 12, 16, 21, 26] },
+    { name: "Сальвадор", answers: [3, 13, 17, 22, 25] },
+    { name: "Перу", answers: [2, 14, 15, 22, 26] },
+    { name: "Колумбия, анаэробная", answers: [2, 8, 18, 23, 27] },
+    { name: "Кения, натуральная", answers: [1, 6, 16, 23, 28] },
   ];
+  const defaultLot = (i) => ({ name: DEFAULT_LOTS[i].name, answers: DEFAULT_LOTS[i].answers.slice(), twist: null, twistAuto: true, on: true });
 
-  const LS_KEY = "norma-coffee-lotto-v1";
+  const LS_KEY = "coffee-lotto-v2";
+  const LS_OLD = "norma-coffee-lotto-v1"; // сохранение прошлой версии — переносим настройки лотов
 
   // ─── Состояние ────────────────────────────────────────────
+  // lots — все лоты (до MAX_N); используются первые n. round — индекс лота (не номер на экране).
   const fresh = () => ({
-    lots: DEFAULT_LOTS.map(l => ({ name: l.name, answers: l.answers.slice() })),
+    n: DEF_N,
+    lots: Array.from({ length: MAX_N }, (_, i) => defaultLot(i)),
     round: 0,
-    revealed: Array.from({ length: 6 }, () => [false, false, false, false, false]),
-    manual: Array.from({ length: 6 }, () => []),
+    revealed: Array.from({ length: MAX_N }, () => [false, false, false, false, false]),
+    manual: Array.from({ length: MAX_N }, () => []),
     sound: true,
     history: true,
   });
-  let S = load();
+
+  const validAnswers = (a) => Array.isArray(a) && a.length === 5 && a.every((x, ci) => PARAM[x] && PARAM[x].cat === ci);
 
   function load() {
     const s = fresh();
     try {
-      const raw = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+      let raw = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+      let legacy = false;
+      if (!raw) { raw = JSON.parse(localStorage.getItem(LS_OLD) || "null"); legacy = !!raw; }
       if (raw && typeof raw === "object") {
-        if (Array.isArray(raw.lots) && raw.lots.length === 6) {
-          raw.lots.forEach((l, i) => {
-            if (!l) return;
-            s.lots[i].name = typeof l.name === "string" ? l.name : s.lots[i].name;
-            if (Array.isArray(l.answers) && l.answers.length === 5 &&
-                l.answers.every((a, ci) => PARAM[a] && PARAM[a].cat === ci)) s.lots[i].answers = l.answers.map(Number);
+        if (!legacy && Number.isInteger(raw.n) && raw.n >= MIN_N && raw.n <= MAX_N) s.n = raw.n;
+        if (Array.isArray(raw.lots)) {
+          raw.lots.slice(0, MAX_N).forEach((l, i) => {
+            if (!l || typeof l !== "object") return;
+            if (typeof l.name === "string") s.lots[i].name = l.name;
+            if (validAnswers(l.answers)) s.lots[i].answers = l.answers.map(Number);
+            if (!legacy) {
+              if (TWIST_KEYS.includes(l.twist)) { s.lots[i].twist = l.twist; s.lots[i].twistAuto = l.twistAuto === true; }
+              if (typeof l.on === "boolean") s.lots[i].on = l.on;
+            }
           });
         }
-        if (Number.isInteger(raw.round) && raw.round >= 0 && raw.round < 6) s.round = raw.round;
-        if (Array.isArray(raw.revealed) && raw.revealed.length === 6) s.revealed = raw.revealed.map(r => Array.isArray(r) ? r.slice(0, 5).map(Boolean) : [false, false, false, false, false]);
-        if (Array.isArray(raw.manual) && raw.manual.length === 6) s.manual = raw.manual.map(m => Array.isArray(m) ? m.filter(x => PARAM[x]).map(Number) : []);
+        if (Number.isInteger(raw.round) && raw.round >= 0 && raw.round < MAX_N) s.round = raw.round;
+        if (Array.isArray(raw.revealed)) raw.revealed.slice(0, MAX_N).forEach((r, i) => { if (Array.isArray(r)) s.revealed[i] = r.slice(0, 5).map(Boolean); });
+        if (Array.isArray(raw.manual)) raw.manual.slice(0, MAX_N).forEach((m, i) => { if (Array.isArray(m)) s.manual[i] = m.filter(x => PARAM[x]).map(Number); });
         if (typeof raw.sound === "boolean") s.sound = raw.sound;
         if (typeof raw.history === "boolean") s.history = raw.history;
       }
     } catch (e) { /* повреждённое хранилище — начинаем со стандартных настроек */ }
+    normalize(s);
     return s;
   }
+
+  // Приводим усложнения, включённость и текущий раунд в согласованное состояние
+  function normalize(s) {
+    for (let i = 0; i < MAX_N; i++) {
+      const l = s.lots[i];
+      if (l.twistAuto || !TWIST_KEYS.includes(l.twist)) { l.twist = defaultTwist(i, s.n); l.twistAuto = true; }
+    }
+    if (!s.lots.slice(0, s.n).some(l => l.on)) s.lots.slice(0, s.n).forEach(l => l.on = true);
+    const act = [];
+    for (let i = 0; i < s.n; i++) if (s.lots[i].on) act.push(i);
+    if (!act.includes(s.round)) {
+      const next = act.find(i => i > s.round);
+      s.round = next !== undefined ? next : act[act.length - 1];
+    }
+  }
+  let S = load();
   function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {} }
 
   const $ = (id) => document.getElementById(id);
   const pad = (n) => String(n).padStart(2, "0");
+
+  // Активные (включённые) лоты в порядке игры
+  const activeIdx = () => { const a = []; for (let i = 0; i < S.n; i++) if (S.lots[i].on) a.push(i); return a; };
+  const twistOf = (i) => TWISTS[S.lots[i].twist] || TWISTS.none;
+
+  function plural(k, one, few, many) {
+    const a = k % 10, b = k % 100;
+    if (a === 1 && b !== 11) return one;
+    if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return few;
+    return many;
+  }
+  const roundsWord = (k) => plural(k, "раунд", "раунда", "раундов");
+  const sortsWord = (k) => plural(k, "разный сорт", "разных сорта", "разных сортов");
 
   // ─── Звук (Web Audio, без файлов) ──────────────────────────
   let AC = null;
@@ -97,7 +156,6 @@
     if (!S.sound) return;
     const ac = ctx(); if (!ac) return;
     const t = ac.currentTime;
-    // мягкий «щелчок» переворота + тёплый колокольчик
     const len = Math.floor(ac.sampleRate * 0.05);
     const buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
@@ -167,23 +225,35 @@
     }));
   }
 
+  let medalKey = "";
   function buildMedallions() {
-    $("medallions").innerHTML = ROUNDS.map((r, i) => `
-      <button class="medal" data-r="${i}" title="${r.title}: ${r.desc}">
-        <span class="medal-num">${i + 1}</span>
-        <span class="medal-txt"><span class="medal-r">Раунд ${i + 1}</span><span class="medal-t">${r.title}</span></span>
-      </button>`).join("");
-    document.querySelectorAll(".medal").forEach(el => el.addEventListener("click", () => goRound(+el.dataset.r)));
-    $("rulesTwists").innerHTML = ROUNDS.map(r => `<li><b>${r.title}.</b> ${r.desc}</li>`).join("");
+    const act = activeIdx();
+    const key = act.map(i => i + ":" + S.lots[i].twist).join("|");
+    if (key === medalKey) return;
+    medalKey = key;
+    const K = act.length, box = $("medallions");
+    box.style.setProperty("--n", K);
+    box.classList.toggle("few", K < 6);
+    box.classList.toggle("compact", K > 8 && K <= 10);
+    box.classList.toggle("tight", K > 10);
+    box.innerHTML = act.map((i, p) => { const tw = twistOf(i); return `
+      <button class="medal" data-r="${i}" title="Раунд ${p + 1} · ${tw.title}: ${tw.desc}">
+        <span class="medal-num">${p + 1}</span>
+        <span class="medal-txt"><span class="medal-r">Раунд ${p + 1}</span><span class="medal-t">${tw.title}</span></span>
+      </button>`; }).join("");
+    box.querySelectorAll(".medal").forEach(el => el.addEventListener("click", () => goRound(+el.dataset.r)));
   }
 
   // ─── Отрисовка ────────────────────────────────────────────
   function renderHeader() {
-    const r = S.round, tw = ROUNDS[r];
-    $("roundNum").textContent = r + 1;
+    const r = S.round, tw = twistOf(r), act = activeIdx();
+    $("roundNum").textContent = act.indexOf(r) + 1;
+    $("roundTotal").textContent = "/ " + act.length;
     $("twistTitle").textContent = tw.title;
     $("twistDesc").textContent = tw.desc;
-    $("timer").hidden = r !== 4;
+    const showTimer = !!tw.timer;
+    if (!showTimer && !$("timer").hidden) resetTimer();
+    $("timer").hidden = !showTimer;
   }
 
   function renderCards() {
@@ -198,7 +268,8 @@
       el.querySelector("[data-en]").textContent = p.en;
     });
     const n = rev.filter(Boolean).length;
-    $("lotInfo").innerHTML = `Лот №${S.round + 1} · <span class="revealed-count">открыто ${n} из 5</span>`;
+    const pos = activeIdx().indexOf(S.round) + 1;
+    $("lotInfo").innerHTML = `Лот №${pos} · <span class="revealed-count">открыто ${n} из 5</span>`;
     $("btnNextLabel").textContent = n === 5 ? "Все открыты" : "Открыть следующий";
     $("btnNext").disabled = n === 5;
   }
@@ -208,9 +279,10 @@
     const lit = new Set();
     lot.answers.forEach((a, i) => { if (rev[i]) lit.add(a); });
     const manual = new Set(S.manual[S.round]);
-    // метки прошлых раундов: параметры, которые были ответами в раундах до текущего
+    // метки прошлых раундов: параметры-ответы предыдущих включённых раундов (по номеру на экране)
     const hist = {};
-    for (let r = 0; r < S.round; r++) S.lots[r].answers.forEach(a => { (hist[a] = hist[a] || []).push(r + 1); });
+    const act = activeIdx(), pos = act.indexOf(S.round);
+    for (let p = 0; p < pos; p++) S.lots[act[p]].answers.forEach(a => { (hist[a] = hist[a] || []).push(p + 1); });
     document.querySelectorAll(".cell").forEach(el => {
       const id = +el.dataset.id;
       el.classList.toggle("lit", lit.has(id));
@@ -221,14 +293,15 @@
   }
 
   function renderRounds() {
+    const act = activeIdx(), pos = act.indexOf(S.round);
     document.querySelectorAll(".medal").forEach(el => {
       const r = +el.dataset.r, n = S.revealed[r].filter(Boolean).length;
       el.classList.toggle("active", r === S.round);
       el.classList.toggle("done", n === 5 && r !== S.round);
       el.classList.toggle("partial", n > 0 && n < 5 && r !== S.round);
     });
-    $("btnPrev").disabled = S.round === 0;
-    $("btnNextRound").disabled = S.round === 5;
+    $("btnPrev").disabled = pos <= 0;
+    $("btnNextRound").disabled = pos >= act.length - 1;
   }
 
   function renderSound() {
@@ -238,7 +311,19 @@
     b.title = S.sound ? "Звук: вкл." : "Звук: выкл.";
   }
 
-  function renderAll() { renderHeader(); renderCards(); renderBoard(); renderRounds(); renderSound(); $("toggleHistory").checked = S.history; }
+  function renderRules() {
+    const act = activeIdx(), K = act.length;
+    $("rulesSub").textContent = `${K} ${roundsWord(K)} · слепая дегустация батч-брю`;
+    $("rulesIntro").textContent = K === 1
+      ? "В игре 1 раунд и 1 сорт кофе. Игроки пробуют кофе вслепую и угадывают его 5 характеристик: континент, страну, обработку, высоту и разновидность. Побеждает тот, кто соберёт больше всего фишек."
+      : `В игре ${K} ${roundsWord(K)} и ${K} ${sortsWord(K)} кофе. В каждом раунде игроки пробуют кофе вслепую и угадывают его 5 характеристик: континент, страну, обработку, высоту и разновидность. Побеждает тот, кто соберёт больше всего фишек к концу ${K}-го раунда.`;
+    $("rulesEnd").textContent = K === 1
+      ? "После раунда все считают фишки. У кого их больше — забирает приз или титул главного кофейного сомелье."
+      : `После ${K}-го раунда все считают фишки. У кого их больше — забирает приз или титул главного кофейного сомелье.`;
+    $("rulesTwists").innerHTML = act.map((i, p) => { const tw = twistOf(i); return `<li value="${p + 1}"><b>${tw.title}.</b> ${tw.desc}</li>`; }).join("");
+  }
+
+  function renderAll() { buildMedallions(); renderHeader(); renderCards(); renderBoard(); renderRounds(); renderSound(); renderRules(); $("toggleHistory").checked = S.history; }
 
   function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
@@ -267,11 +352,15 @@
     playClose(); save(); renderCards(); renderBoard(); renderRounds();
   }
   function goRound(r) {
-    if (r < 0 || r > 5 || r === S.round) return;
+    if (r < 0 || r >= S.n || r === S.round || !S.lots[r].on) return;
     S.round = r; resetTimer(); save(); renderAll();
   }
+  function stepRound(dir) {
+    const act = activeIdx(), pos = act.indexOf(S.round) + dir;
+    if (pos >= 0 && pos < act.length) goRound(act[pos]);
+  }
 
-  // ─── Таймер 5-го раунда ────────────────────────────────────
+  // ─── Таймер «Командного шёпота» ────────────────────────────
   const T = { left: 60, end: 0, id: null };
   function fmt(s) { return pad(Math.floor(s / 60)) + ":" + pad(s % 60); }
   function timerTick() {
@@ -284,6 +373,7 @@
     }
   }
   function toggleTimer() {
+    if ($("timer").hidden) return;
     if (T.id) { clearInterval(T.id); T.id = null; T.left = Math.max(0, Math.ceil((T.end - Date.now()) / 1000)); $("timer").classList.remove("running"); return; }
     if (T.left === 0) T.left = 60;
     $("timer").classList.remove("done");
@@ -305,20 +395,66 @@
     clearTimeout(toastId); toastId = setTimeout(() => t.hidden = true, 3500);
   }
 
+  // ─── Количество раундов и включение раундов ────────────────
+  function setCount(n) {
+    n = Math.max(MIN_N, Math.min(MAX_N, n));
+    if (n === S.n) return;
+    const oldN = S.n;
+    S.n = n;
+    // лоты, которые вернулись в игру после увеличения, снова включены
+    for (let i = oldN; i < n; i++) S.lots[i].on = true;
+    normalize(S);
+    resetTimer(); save(); renderAll(); buildLotsTable(); flashSaved();
+  }
+  function setEnabled(i, on) {
+    if (i < 0 || i >= S.n) return;
+    const act = activeIdx();
+    if (!on && act.length <= 1 && S.lots[i].on) { toast("Хотя бы один раунд должен остаться в игре"); buildLotsTable(); return; }
+    S.lots[i].on = on;
+    normalize(S);
+    resetTimer(); save(); renderAll(); buildLotsTable(); flashSaved();
+  }
+
   // ─── Модалка лотов ────────────────────────────────────────
   function buildLotsTable() {
-    $("lotsBody").innerHTML = S.lots.map((lot, r) => `
-      <tr data-r="${r}" class="${r === S.round ? "current" : ""}">
+    const act = activeIdx(), K = act.length;
+    $("cntVal").textContent = S.n;
+    $("cntMinus").disabled = S.n <= MIN_N;
+    $("cntPlus").disabled = S.n >= MAX_N;
+    document.querySelectorAll("#quickPicks .qp").forEach(b => b.classList.toggle("active", +b.dataset.n === S.n));
+    $("playSummary").textContent = K === S.n
+      ? `В игре: ${K} ${roundsWord(K)}`
+      : `В игре: ${K} из ${S.n} ${plural(S.n, "раунда", "раундов", "раундов")}`;
+
+    $("lotsBody").innerHTML = S.lots.slice(0, S.n).map((lot, r) => {
+      const locked = lot.on && K <= 1;
+      return `
+      <tr data-r="${r}" class="${r === S.round ? "current" : ""} ${lot.on ? "" : "off"}">
         <td><span class="lot-badge">${r + 1}</span></td>
+        <td>
+          <label class="ingame ${locked ? "locked" : ""}" title="${locked ? "Хотя бы один раунд должен остаться в игре" : (lot.on ? "Раунд в игре — нажмите, чтобы убрать" : "Раунд убран — нажмите, чтобы вернуть")}">
+            <input type="checkbox" data-on ${lot.on ? "checked" : ""} ${locked ? "disabled" : ""}><span class="track"></span><span>${lot.on ? "Да" : "Нет"}</span>
+          </label>
+        </td>
         <td><input type="text" maxlength="60" data-name value="${escapeHtml(lot.name)}" placeholder="Например: Эфиопия, термос №${r + 1}"></td>
-        ${CATS.map((c, ci) => `<td><select data-ci="${ci}">${c.items.map(([id, ru]) => `<option value="${id}" ${lot.answers[ci] === id ? "selected" : ""}>${pad(id)} · ${ru}</option>`).join("")}</select></td>`).join("")}
-      </tr>`).join("");
+        ${CATS.map((c, ci) => `<td><select data-ci="${ci}">${c.items.map(([id, ru]) => `<option value="${id}" ${lot.answers[ci] === id ? "selected" : ""}>${ru}</option>`).join("")}</select></td>`).join("")}
+        <td><select data-twist>${TWIST_KEYS.map(k => `<option value="${k}" ${lot.twist === k ? "selected" : ""}>${k === "none" ? "Без усложнения" : TWISTS[k].title}</option>`).join("")}</select></td>
+      </tr>`;
+    }).join("");
     $("lotsBody").querySelectorAll("input[data-name]").forEach(inp => inp.addEventListener("input", () => {
-      S.lots[+inp.closest("tr").dataset.r].name = inp.value; save(); renderCards(); flashSaved();
+      S.lots[+inp.closest("tr").dataset.r].name = inp.value; save(); flashSaved();
     }));
-    $("lotsBody").querySelectorAll("select").forEach(sel => sel.addEventListener("change", () => {
+    $("lotsBody").querySelectorAll("select[data-ci]").forEach(sel => sel.addEventListener("change", () => {
       const r = +sel.closest("tr").dataset.r;
       S.lots[r].answers[+sel.dataset.ci] = +sel.value; save(); renderCards(); renderBoard(); flashSaved();
+    }));
+    $("lotsBody").querySelectorAll("select[data-twist]").forEach(sel => sel.addEventListener("change", () => {
+      const r = +sel.closest("tr").dataset.r;
+      S.lots[r].twist = sel.value; S.lots[r].twistAuto = false;
+      resetTimer(); save(); renderAll(); flashSaved();
+    }));
+    $("lotsBody").querySelectorAll("input[data-on]").forEach(inp => inp.addEventListener("change", () => {
+      setEnabled(+inp.closest("tr").dataset.r, inp.checked);
     }));
   }
   let savedId = null;
@@ -333,22 +469,27 @@
     $("btnNext").addEventListener("click", revealNext);
     $("btnAll").addEventListener("click", revealAll);
     $("btnHide").addEventListener("click", hideRound);
-    $("btnPrev").addEventListener("click", () => goRound(S.round - 1));
-    $("btnNextRound").addEventListener("click", () => goRound(S.round + 1));
+    $("btnPrev").addEventListener("click", () => stepRound(-1));
+    $("btnNextRound").addEventListener("click", () => stepRound(1));
     $("btnLots").addEventListener("click", () => { buildLotsTable(); openModal("lotsModal"); });
-    $("btnRules").addEventListener("click", () => openModal("rulesModal"));
+    $("btnRules").addEventListener("click", () => { renderRules(); openModal("rulesModal"); });
     document.querySelectorAll(".modal-backdrop").forEach(bd => {
       bd.addEventListener("click", (e) => { if (e.target === bd || e.target.closest("[data-close]")) closeModals(); });
     });
+    $("cntMinus").addEventListener("click", () => setCount(S.n - 1));
+    $("cntPlus").addEventListener("click", () => setCount(S.n + 1));
+    document.querySelectorAll("#quickPicks .qp").forEach(b => b.addEventListener("click", () => setCount(+b.dataset.n)));
     $("btnDefaults").addEventListener("click", () => {
-      S.lots = DEFAULT_LOTS.map(l => ({ name: l.name, answers: l.answers.slice() }));
-      save(); buildLotsTable(); renderCards(); renderBoard(); flashSaved();
+      S.n = DEF_N;
+      S.lots = Array.from({ length: MAX_N }, (_, i) => defaultLot(i));
+      normalize(S);
+      save(); buildLotsTable(); renderAll(); flashSaved();
     });
     $("btnResetGame").addEventListener("click", () => {
       if (!confirm("Начать игру заново? Все карточки закроются, ручные отметки снимутся. Настройки лотов сохранятся.")) return;
-      S.round = 0;
-      S.revealed = Array.from({ length: 6 }, () => [false, false, false, false, false]);
-      S.manual = Array.from({ length: 6 }, () => []);
+      S.revealed = Array.from({ length: MAX_N }, () => [false, false, false, false, false]);
+      S.manual = Array.from({ length: MAX_N }, () => []);
+      S.round = activeIdx()[0];
       resetTimer(); save(); buildLotsTable(); renderAll(); toast("Игра начата заново");
     });
     $("toggleHistory").addEventListener("change", (e) => { S.history = e.target.checked; save(); renderBoard(); });
@@ -365,15 +506,15 @@
       if (tag === "input" || tag === "select" || tag === "textarea") return;
       if (modalOpen()) return;
       if (e.key === " " || e.code === "Space") {
-        if (tag === "button") return; // у кнопки пробел = клик
+        if (tag === "button") return;
         e.preventDefault(); revealNext(); return;
       }
       if (e.key === "Enter" && tag !== "button") { revealNext(); return; }
       if (/^[1-5]$/.test(e.key)) { toggleCard(+e.key - 1); return; }
-      if (e.key === "ArrowRight") { goRound(S.round + 1); return; }
-      if (e.key === "ArrowLeft") { goRound(S.round - 1); return; }
+      if (e.key === "ArrowRight") { stepRound(1); return; }
+      if (e.key === "ArrowLeft") { stepRound(-1); return; }
       if (e.key === "a" || e.key === "A" || e.key === "ф" || e.key === "Ф") { revealAll(); return; }
-      if ((e.key === "t" || e.key === "T" || e.key === "е" || e.key === "Е") && S.round === 4) { toggleTimer(); return; }
+      if (e.key === "t" || e.key === "T" || e.key === "е" || e.key === "Е") { toggleTimer(); return; }
       if (e.key === "f" || e.key === "F") { toggleFullscreen(); return; }
     });
   }
@@ -382,5 +523,5 @@
     else document.exitFullscreen?.().catch(() => {});
   }
 
-  buildCards(); buildBoard(); buildMedallions(); bind(); renderAll();
+  buildCards(); buildBoard(); bind(); renderAll();
 })();

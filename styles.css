@@ -1,4 +1,4 @@
-/* Кофейное лото · NORMA — экран ведущего */
+/* Кофейное лото — экран ведущего */
 :root{
   --espresso:#1C120E; --roast:#2A1A14; --walnut:#3A231B; --walnut-2:#4A2E22;
   --wine-deep:#3E1019; --wine:#5C1B28; --burgundy:#7A2334; --burgundy-2:#9B2C40;
@@ -432,10 +432,6 @@ kbd{
 .modal-close:hover{border-color:var(--brass)}
 .lots-table-wrap{padding:14px 26px; overflow:auto}
 .lots-table{width:100%; border-collapse:separate; border-spacing:0 8px; table-layout:fixed}
-.lots-table th:nth-child(1),.lots-table td:nth-child(1){width:52px}
-.lots-table th:nth-child(2),.lots-table td:nth-child(2){width:17%}
-.lots-table th:nth-child(3),.lots-table td:nth-child(3){width:19%}
-.lots-table th:nth-child(7),.lots-table td:nth-child(7){width:18%}
 .lots-table th{
   text-align:left; font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--brass); font-weight:700; padding:0 8px 2px;
 }
@@ -524,3 +520,107 @@ kbd{
 @container (max-width: 125px){ .cell-ru{font-size:10.5px} }
 
 .cell-ru{white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; text-overflow:clip}
+
+/* ─── Количество раундов ─── */
+.count-bar{
+  display:flex; align-items:center; gap:22px; flex-wrap:wrap;
+  margin:16px 26px 0; padding:12px 18px; border-radius:14px;
+  background:linear-gradient(180deg, rgba(122,35,52,.45), rgba(62,16,25,.55));
+  border:1px solid rgba(214,174,104,.45);
+}
+.count-label{margin-right:auto}
+.count-title{font-family:var(--display); font-weight:700; font-size:24px; color:var(--brass-hi); letter-spacing:.03em; line-height:1}
+.count-sub{font-size:12px; color:var(--cream-3); margin-top:4px}
+.stepper{display:flex; align-items:center; gap:6px; padding:4px; border-radius:999px; background:rgba(20,12,9,.55); border:1px solid var(--brass-dim)}
+.step-btn{
+  width:38px; height:38px; border-radius:50%; border:1px solid rgba(214,174,104,.6);
+  background:linear-gradient(180deg,#4a2d21,#36211a); color:var(--brass-hi);
+  font-size:24px; font-weight:600; line-height:1; display:grid; place-items:center;
+}
+.step-btn:hover:not(:disabled){border-color:var(--brass-hi); filter:brightness(1.15)}
+.step-btn:disabled{opacity:.35; cursor:default}
+.step-val{min-width:52px; text-align:center; font-family:var(--display); font-weight:700; font-size:34px; line-height:1; color:var(--cream)}
+.quick-picks{display:flex; align-items:center; gap:6px}
+.qp-label{font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--cream-3); font-weight:700; margin-right:4px}
+.qp{
+  min-width:40px; height:36px; padding:0 10px; border-radius:10px;
+  border:1px solid var(--brass-dim); background:rgba(42,26,20,.75); color:var(--cream-2); font-weight:800; font-size:15px;
+}
+.qp:hover{border-color:var(--brass); color:var(--cream)}
+.qp.active{background:linear-gradient(180deg,var(--brass-hi),var(--brass)); color:#3A1A10; border-color:#F6E2B8}
+.lots-table select[data-twist]{border-color:rgba(214,174,104,.5)}
+
+/* ─── Шкала раундов: подстройка под 1–12 раундов ─── */
+.medallions{grid-template-columns:repeat(var(--n,6),minmax(0,1fr))}
+.medallions.few{max-width:calc(var(--n) * 230px); width:100%; justify-self:center}
+.medallions.compact{gap:5px}
+.medallions.compact .medal{padding:4px 6px 4px 4px; gap:6px; justify-content:flex-start}
+.medallions.compact .medal-num{width:clamp(26px,3.6vh,34px); font-size:clamp(15px,2vh,20px)}
+.medallions.compact .medal-r{font-size:8.5px; letter-spacing:.1em}
+.medallions.compact .medal-t{font-size:12.5px}
+.medallions.tight .medal{justify-content:center; padding:4px}
+.medallions.tight .medal-txt{display:none}
+.medallions.tight .medal-num{width:clamp(30px,4.2vh,40px)}
+
+/* ─── Включение / выключение раундов ─── */
+.play-summary{
+  flex-basis:100%; margin-top:-6px; font-size:13px; font-weight:700; color:var(--brass-hi); letter-spacing:.02em;
+}
+.ingame{position:relative; display:inline-flex; align-items:center; gap:7px; cursor:pointer; user-select:none; font-size:11.5px; font-weight:700; color:var(--cream-2)}
+.ingame input{position:absolute; opacity:0; pointer-events:none}
+.ingame .track{width:34px;height:19px;border-radius:999px; background:#3a261e; border:1px solid var(--brass-dim); position:relative; transition:background .2s; flex:none}
+.ingame .track::after{content:""; position:absolute; top:2px; left:2px; width:13px;height:13px;border-radius:50%; background:var(--cream-3); transition:transform .2s, background .2s}
+.ingame input:checked + .track{background:var(--burgundy-2); border-color:var(--brass)}
+.ingame input:checked + .track::after{transform:translateX(15px); background:var(--brass-hi)}
+.ingame.locked{cursor:not-allowed; opacity:.7}
+.lots-table tr.off td{opacity:.42}
+.lots-table tr.off td:nth-child(2){opacity:1}
+.lots-table tr.off .lot-badge{filter:grayscale(.6)}
+
+/* ширины колонок таблицы лотов */
+.lots-table th:nth-child(1),.lots-table td:nth-child(1){width:46px}
+.lots-table th:nth-child(2),.lots-table td:nth-child(2){width:86px}
+.lots-table th:nth-child(3),.lots-table td:nth-child(3){width:16%}
+.lots-table th:nth-child(4),.lots-table td:nth-child(4){width:16%}
+.lots-table th:nth-child(5),.lots-table td:nth-child(5){width:12%}
+.lots-table th:nth-child(6),.lots-table td:nth-child(6){width:14%}
+.lots-table th:nth-child(7),.lots-table td:nth-child(7){width:13%}
+.lots-table th:nth-child(8),.lots-table td:nth-child(8){width:15%}
+.lots-table th:nth-child(9),.lots-table td:nth-child(9){width:17%}
+.lots-table select{font-size:12.5px; padding-left:7px; padding-right:18px}
+
+.lots-table th:nth-child(3),.lots-table td:nth-child(3){width:14%}
+.lots-table th:nth-child(4),.lots-table td:nth-child(4){width:16.5%}
+.lots-table th:nth-child(5),.lots-table td:nth-child(5){width:10.5%}
+.lots-table th:nth-child(6),.lots-table td:nth-child(6){width:14%}
+.lots-table th:nth-child(7),.lots-table td:nth-child(7){width:11%}
+.lots-table th:nth-child(8),.lots-table td:nth-child(8){width:14.5%}
+.lots-table th:nth-child(9),.lots-table td:nth-child(9){width:16%}
+
+.lots-modal{width:min(1500px,97vw)}
+.lots-table th:nth-child(3),.lots-table td:nth-child(3){width:15.5%}
+.lots-table th:nth-child(4),.lots-table td:nth-child(4){width:15.5%}
+.lots-table th:nth-child(5),.lots-table td:nth-child(5){width:10%}
+.lots-table th:nth-child(6),.lots-table td:nth-child(6){width:14.5%}
+.lots-table th:nth-child(7),.lots-table td:nth-child(7){width:11%}
+.lots-table th:nth-child(8),.lots-table td:nth-child(8){width:15%}
+.lots-table th:nth-child(9),.lots-table td:nth-child(9){width:13%}
+.lots-table th:nth-child(8),.lots-table td:nth-child(8){width:14.5%}
+.lots-table th:nth-child(9),.lots-table td:nth-child(9){width:13.5%}
+.lots-table input[data-name]{font-size:13.5px;padding-left:8px;padding-right:6px}
+.lots-table td{padding:0 3px}
+.lots-table select{padding-right:14px; background-size:5px 5px,5px 5px; background-position:calc(100% - 9px) 50%, calc(100% - 5px) 50%}
+.lots-table input,.lots-table select{padding-left:6px}
+@media (max-width:1360px){.lots-table select{font-size:11px} .lots-table input[data-name]{font-size:12.5px}}
+.lots-table th:nth-child(3),.lots-table td:nth-child(3){width:15%}
+.lots-table th:nth-child(4),.lots-table td:nth-child(4){width:15%}
+.lots-table th:nth-child(5),.lots-table td:nth-child(5){width:9.5%}
+.lots-table th:nth-child(6),.lots-table td:nth-child(6){width:14.5%}
+.lots-table th:nth-child(7),.lots-table td:nth-child(7){width:10.5%}
+.lots-table th:nth-child(8),.lots-table td:nth-child(8){width:15%}
+.lots-table th:nth-child(9),.lots-table td:nth-child(9){width:15%}
+.lots-table input[data-name]{font-size:12.5px}
+.lots-table th:nth-child(3),.lots-table td:nth-child(3){width:16%}
+.lots-table th:nth-child(4),.lots-table td:nth-child(4){width:14.5%}
+.lots-table th:nth-child(6),.lots-table td:nth-child(6){width:14%}
+@media (max-width:1500px){.lots-table input[data-name]{font-size:11.5px}}
