@@ -764,7 +764,7 @@
     const nx = document.getElementById("btnNext"), all = document.getElementById("btnAll");
     if (nx && all && all.parentElement === nx.parentElement && all.compareDocumentPosition(nx) & Node.DOCUMENT_POSITION_FOLLOWING) nx.parentElement.insertBefore(nx, all);
     const orn = document.querySelector(".bg-ornament"); if (orn) orn.remove();
-    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = "#FAF6F0";
+    const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = "#FBF3E7";
   }
   function setView(v) {
     VIEW = v === "board" ? "board" : "cards";
