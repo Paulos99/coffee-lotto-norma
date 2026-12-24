@@ -286,7 +286,7 @@ kbd{
 }
 .cat{
   position:relative; min-height:0;
-  display:grid; grid-template-columns:clamp(120px,10vw,180px) minmax(0,1fr);
+  display:grid; grid-template-columns:clamp(148px,11.5vw,190px) minmax(0,1fr);
   gap:8px; align-items:stretch;
   border:1px solid rgba(214,174,104,.22); border-radius:11px;
   padding:clamp(4px,0.6vh,7px) 8px clamp(4px,0.6vh,7px) 6px;
@@ -510,7 +510,7 @@ kbd{
 
 /* узкие ноутбуки 1280px */
 @media (max-width:1300px){
-  .cat{grid-template-columns:128px minmax(0,1fr)}
+  .cat{grid-template-columns:144px minmax(0,1fr)}
   .cat-label{padding:0 4px}
   .cat-ru{font-size:14px; letter-spacing:0}
   .cat-en{letter-spacing:.12em; font-size:9px}
