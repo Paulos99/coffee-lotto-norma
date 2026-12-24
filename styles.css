@@ -624,3 +624,65 @@ kbd{
 .lots-table th:nth-child(4),.lots-table td:nth-child(4){width:14.5%}
 .lots-table th:nth-child(6),.lots-table td:nth-child(6){width:14%}
 @media (max-width:1500px){.lots-table input[data-name]{font-size:11.5px}}
+
+/* ─── Спокойный визуал (v4): меньше рамок и подсказок ─── */
+.actionbar{display:flex; justify-content:center; margin-top:2px}
+.actions{display:flex; align-items:center; gap:clamp(14px,1.6vw,28px)}
+.btn.primary{padding:9px 26px; border-radius:999px; font-size:14.5px; letter-spacing:.01em}
+.btn.quiet{
+  background:none; border:none; padding:6px 4px; border-radius:6px;
+  color:rgba(205,183,158,.55); font-weight:600; font-size:13px;
+  text-decoration:underline; text-decoration-color:transparent; text-underline-offset:4px;
+  transition:color .2s, text-decoration-color .2s;
+}
+.btn.quiet:hover{color:var(--brass-hi); filter:none; text-decoration-color:rgba(236,203,139,.6)}
+.ctl{background:transparent; border-color:rgba(214,174,104,.18); color:var(--cream-3)}
+.ctl:hover{border-color:rgba(214,174,104,.5)}
+
+.board{
+  padding:clamp(4px,0.8vh,10px) clamp(6px,0.8vw,14px);
+  background:transparent; border:none; box-shadow:none; gap:0;
+}
+.cats{gap:0}
+.cat{
+  border:none; border-radius:0; background:none;
+  padding:clamp(3px,0.6vh,7px) 4px;
+  grid-template-columns:clamp(140px,11vw,180px) minmax(0,1fr);
+}
+.cat + .cat{border-top:1px solid rgba(214,174,104,.10)}
+.cat-label{border-right:none; padding-left:6px}
+.cat-ru{color:rgba(236,203,139,.78); font-size:clamp(15px,1.1vw,20px); letter-spacing:.08em}
+.cat-en{display:none}
+.cell-en{display:none}
+.cells{gap:2px clamp(6px,0.8vw,14px)}
+.cell{
+  border:1px solid transparent; background:transparent; border-radius:999px;
+  padding:2px clamp(8px,0.7vw,14px) 2px clamp(6px,0.5vw,10px);
+  gap:clamp(8px,0.6vw,12px);
+}
+.cell:hover{border-color:transparent; background:rgba(214,174,104,.07); transform:none}
+.cell-num{
+  width:auto; aspect-ratio:auto; min-width:clamp(24px,3vh,32px); height:clamp(24px,3.2vh,34px);
+  border:none; background:none; box-shadow:none; border-radius:999px;
+  color:rgba(214,174,104,.62); font-size:clamp(15px,2vh,22px);
+}
+.cell-ru{color:rgba(232,216,195,.82); font-weight:600; font-size:clamp(12px,0.85vw,16px)}
+.cell.manual, .cell.lit{
+  border-color:rgba(236,203,139,.75);
+  background:linear-gradient(180deg, rgba(155,44,64,.92), rgba(92,27,40,.95));
+  box-shadow:0 0 0 1px rgba(236,203,139,.25), 0 4px 18px rgba(122,35,52,.45), inset 0 1px 0 rgba(255,230,190,.2);
+}
+.cell.manual{border-style:dashed}
+.cell.manual .cell-num, .cell.lit .cell-num{
+  color:#3A1A10; border:none;
+  background:radial-gradient(circle at 35% 30%, #F6E2B8, var(--brass) 75%);
+  box-shadow:0 0 10px rgba(236,203,139,.45);
+  padding:0 6px;
+}
+.cell.manual .cell-ru, .cell.lit .cell-ru{color:#fff; font-weight:700}
+.cell .hist i{
+  background:transparent; border:none; color:rgba(214,174,104,.55); padding:0 2px; font-weight:700;
+}
+.cell.lit .hist i, .cell.manual .hist i{background:transparent; color:rgba(247,239,228,.8)}
+.foot-left{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+.foot-sep{width:1px; height:22px; background:rgba(214,174,104,.25); margin:0 4px}

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 <div class="bg-ornament" aria-hidden="true"></div>
@@ -63,28 +63,18 @@
   <section class="reveal" aria-label="Вскрытие лота">
     <div class="cards" id="cards"></div>
     <div class="actionbar">
-      <div class="lot-info" id="lotInfo"></div>
       <div class="actions">
+        <button class="btn quiet" id="btnAll">Открыть все</button>
         <button class="btn primary" id="btnNext">
           <span id="btnNextLabel">Открыть следующий</span>
-          <kbd>Пробел</kbd>
         </button>
-        <button class="btn" id="btnAll">Открыть все</button>
-        <button class="btn ghost" id="btnHide">Скрыть раунд</button>
+        <button class="btn quiet" id="btnHide">Скрыть</button>
       </div>
-      <div class="hints">Клавиши <kbd>1</kbd>–<kbd>5</kbd> — открыть карточку · <kbd>→</kbd> <kbd>←</kbd> — раунды</div>
     </div>
   </section>
 
   <!-- ─── Поле 30 клеток ─── -->
   <section class="board" aria-label="Контрольное поле 30 параметров">
-    <div class="board-head">
-      <div class="board-title"><span class="orn">❖</span> Контрольное поле <span class="bt-sub">01–30 · нажмите на клетку, чтобы отметить вручную</span></div>
-      <div class="board-tools">
-        <label class="switch"><input type="checkbox" id="toggleHistory" checked><span class="track"></span><span>Метки прошлых раундов</span></label>
-        <button class="link-btn" id="btnClearManual" title="Снять ручные отметки в этом раунде">Сбросить ручные отметки</button>
-      </div>
-    </div>
     <div class="cats" id="cats"></div>
   </section>
 
@@ -135,6 +125,9 @@
       <div class="foot-left">
         <button class="btn ghost" id="btnDefaults">Вернуть стандартные лоты</button>
         <button class="btn ghost danger" id="btnResetGame">Начать игру заново</button>
+        <span class="foot-sep" aria-hidden="true"></span>
+        <label class="switch"><input type="checkbox" id="toggleHistory" checked><span class="track"></span><span>Метки прошлых раундов</span></label>
+        <button class="link-btn" id="btnClearManual" title="Снять ручные отметки в текущем раунде">Сбросить ручные отметки</button>
       </div>
       <div class="foot-right">
         <span class="save-status" id="saveStatus">Изменения сохраняются автоматически</span>
@@ -178,6 +171,6 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

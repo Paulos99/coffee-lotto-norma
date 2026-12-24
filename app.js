@@ -344,7 +344,6 @@
     });
     const n = rev.filter(Boolean).length;
     const pos = activeIdx().indexOf(S.round) + 1;
-    $("lotInfo").innerHTML = `Лот №${pos} · <span class="revealed-count">открыто ${n} из 5</span>`;
     $("btnNextLabel").textContent = n === 5 ? "Все открыты" : "Открыть следующий";
     $("btnNext").disabled = n === 5;
   }
